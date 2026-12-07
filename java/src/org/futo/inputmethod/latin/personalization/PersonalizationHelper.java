@@ -101,6 +101,7 @@ public class PersonalizationHelper {
         if (account == null || account.isEmpty()) return;
         final String suffix = "." + account;
         synchronized (sLangUserHistoryDictCache) {
+            final java.util.HashSet<String> liveLocales = new java.util.HashSet<>();
             final java.util.Iterator<ConcurrentHashMap.Entry<String, SoftReference<UserHistoryDictionary>>> it =
                     sLangUserHistoryDictCache.entrySet().iterator();
             while (it.hasNext()) {
@@ -108,7 +109,8 @@ public class PersonalizationHelper {
                 if (!entry.getKey().endsWith(suffix)) continue;
                 final UserHistoryDictionary dict = entry.getValue() == null ? null : entry.getValue().get();
                 if (dict != null) {
-                    dict.clear();
+                    dict.clear(); // rewrites its own file in the background
+                    liveLocales.add(entry.getKey().substring(0, entry.getKey().length() - suffix.length()));
                 } else {
                     it.remove();
                 }
@@ -126,6 +128,7 @@ public class PersonalizationHelper {
                 final int dot = rest.indexOf('.');
                 if (dot < 0) continue;
                 final String afterLocale = rest.substring(dot);
+                if (liveLocales.contains(rest.substring(0, dot))) continue;
                 if (afterLocale.equals(suffix) || afterLocale.startsWith(suffix + ".")) {
                     FileUtils.deleteRecursively(f);
                 }

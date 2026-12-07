@@ -184,7 +184,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         } ?: RichInputMethodManager.getInstance().currentSubtypeLocales
         // Slate: each app profile has its own learned words (SlateProfiles)
         val account = org.futo.inputmethod.latin.SlateProfiles.onStartInput(
-            context, settings.mInputAttributes.mTargetApplicationPackageName)
+            context, helper.getCurrentEditorInfo()?.packageName
+                ?: settings.mInputAttributes.mTargetApplicationPackageName)
         if ((!force)
             && dictionaryFacilitator.isForLocales(locales)
             && dictionaryFacilitator.isForAccount(account)

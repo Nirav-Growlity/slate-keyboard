@@ -944,13 +944,13 @@ val TypingSettingsMenu = UserSettingsMenu(
                     org.futo.inputmethod.latin.SlateHaptics.STYLE_SYSTEM to "Phone default",
                     org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC to "Classic (fixed length)",
                 ) else linkedMapOf(
-                    org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP to "Phone default",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_SYSTEM to "Phone default",
                     org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC to "Classic (fixed length)",
                 )
                 DropDownPickerSettingItem(
                     label = stringResource(R.string.slate_haptics_style),
                     options = styles.keys.toList(),
-                    selection = if (styles.containsKey(style.value)) style.value else org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP,
+                    selection = if (styles.containsKey(style.value)) style.value else styles.keys.first(),
                     onSet = { style.setValue(it) },
                     getDisplayName = { styles[it] ?: "?" },
                 )

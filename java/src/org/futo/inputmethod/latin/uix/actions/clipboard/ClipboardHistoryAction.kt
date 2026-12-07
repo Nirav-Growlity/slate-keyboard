@@ -202,14 +202,14 @@ object UriSerializer : KSerializer<Uri> {
 
 // Slate: copied one-time codes are only kept for a short while
 const val ONE_TIME_CODE_KEEP_MS = 10L * 60L * 1000L
-private val bareCode = Regex("^\\d{4,8}$")
+private val bareCode = Regex("^\\d{6}$|^\\d{3}[ -]\\d{3}$")
 private val codeWords = Regex("(?i)\\b(otp|one[- ]time|verification|verify|passcode|security code|login code|auth(entication)? code|your code|code is)\\b")
 private val codeDigits = Regex("\\b\\d{4,8}\\b")
 
 fun looksLikeOneTimeCode(text: String?): Boolean {
     val t = text?.trim() ?: return false
     if (t.isEmpty() || t.length > 300) return false
-    if (bareCode.matches(t.replace(" ", "").replace("-", ""))) return true
+    if (bareCode.matches(t)) return true
     return codeWords.containsMatchIn(t) && codeDigits.containsMatchIn(t)
 }
 

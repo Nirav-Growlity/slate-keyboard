@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.preference.PreferenceManager
 import android.util.Log
 import org.futo.inputmethod.latin.settings.Settings
+import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -24,6 +25,8 @@ import java.util.concurrent.Executors
  */
 object SwipeLearning {
     const val PREF_ENABLED = "pref_slate_learn_swipe"
+    /** Off by default: keep a local log of swipes (points + words) for tuning swipe typing. */
+    const val PREF_TRACE = "pref_slate_swipe_log"
     private const val PREFS = "slate_swipe_learning"
     private const val MAX_PAIRS = 4000
     private const val MAX_COUNT = 10
@@ -43,6 +46,7 @@ object SwipeLearning {
     private var prefs: SharedPreferences? = null
     private var appFiles: File? = null
     @Volatile private var enabled = true
+    @Volatile private var traceOn = false
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     // "a\tb" (global) or "prev\u0001a\tb" (after a previous word) -> times the user went from a to b
@@ -60,9 +64,11 @@ object SwipeLearning {
     @Volatile private var deletedPrev: Pending? = null
 
     @JvmStatic
+    @Synchronized
     fun init(context: Context) {
         if (prefs != null) return
         val app = context.applicationContext
+        if (!app.isDirectBootUnlocked) return
         appFiles = app.filesDir
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
@@ -77,8 +83,13 @@ object SwipeLearning {
         @Suppress("DEPRECATION")
         val defaults = PreferenceManager.getDefaultSharedPreferences(app)
         enabled = defaults.getBoolean(PREF_ENABLED, true)
+        traceOn = defaults.getBoolean(PREF_TRACE, false)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             if (key == PREF_ENABLED) enabled = sp.getBoolean(PREF_ENABLED, true)
+            if (key == PREF_TRACE) {
+                traceOn = sp.getBoolean(PREF_TRACE, false)
+                if (!traceOn) writer.execute { traceFile()?.delete() }
+            }
         }
         prefListener = listener // SharedPreferences only keeps a weak reference
         defaults.registerOnSharedPreferenceChangeListener(listener)
@@ -128,7 +139,7 @@ object SwipeLearning {
         if (!enabled || raw.isEmpty() || noLearningHere()) { pending = null; return }
         val old = pending
         deletedPrev = if (old != null && old.deleted) old else null
-        pending = Pending(raw.map(::norm), shown.map(::norm), norm(prevWord ?: ""), trace, System.currentTimeMillis(), scope())
+        pending = Pending(raw.map(::norm), shown.map(::norm), norm(prevWord ?: ""), if (traceOn) trace else null, System.currentTimeMillis(), scope())
     }
 
     /** Backspace removed the word that a swipe just produced. */
@@ -145,6 +156,7 @@ object SwipeLearning {
         val now = System.currentTimeMillis()
         if (now - p.time > PENDING_MAX_AGE_MS) { pending = null; deletedPrev = null; return }
         val w = norm(word)
+        if (p.scope != scope()) { pending = null; deletedPrev = null; return } // typed in another app since
         if (!p.deleted && w !in p.shown) {
             // Something else got committed (the swiped word went another way); don't guess
             pending = null; deletedPrev = null; return

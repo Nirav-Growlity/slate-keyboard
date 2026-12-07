@@ -6,6 +6,7 @@ import android.preference.PreferenceManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.futo.inputmethod.latin.personalization.PersonalizationHelper
+import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 import org.futo.inputmethod.latin.uix.settings.pages.AiAppAllowlist
 
 /**
@@ -49,6 +50,7 @@ object SlateProfiles {
     fun init(context: Context) {
         if (prefs != null) return
         val app = context.applicationContext
+        if (!app.isDirectBootUnlocked) return
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
         _list.value = p.getString(KEY, "")!!.split('\n').mapNotNull { line ->

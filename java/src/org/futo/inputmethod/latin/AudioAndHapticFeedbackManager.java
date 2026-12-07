@@ -56,8 +56,11 @@ public final class AudioAndHapticFeedbackManager {
     private void initInternal(final Context context) {
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        mContext = context.getApplicationContext();
         SlateHaptics.init(context);
     }
+
+    private Context mContext;
 
     public void performHapticAndAudioFeedback(final int code,
             final View viewToPerformHapticFeedbackOn) {
@@ -152,6 +155,7 @@ public final class AudioAndHapticFeedbackManager {
 
     public void onSettingsChanged(final SettingsValues settingsValues) {
         mSettingsValues = settingsValues;
+        if (mContext != null) SlateHaptics.init(mContext); // Slate: no-op once ready; retries after first unlock
         mSoundOn = reevaluateIfSoundIsOn();
     }
 

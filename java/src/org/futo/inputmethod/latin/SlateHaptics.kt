@@ -13,6 +13,7 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
 import org.futo.inputmethod.latin.common.Constants
+import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 
 /**
  * Slate: keyboard haptics built from the vibration motor's own short "primitives" (Android 11+),
@@ -61,6 +62,7 @@ object SlateHaptics {
     fun init(context: Context) {
         if (appContext != null) return
         val app = context.applicationContext
+        if (!app.isDirectBootUnlocked) return // settings aren't readable yet; try again later
         appContext = app
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
@@ -96,7 +98,7 @@ object SlateHaptics {
 
     /** True when Slate's own haptics are in use (else the old FUTO behaviour applies). */
     @JvmStatic
-    fun handles(): Boolean = style != STYLE_CLASSIC && (style == STYLE_SYSTEM || hasPrimitives)
+    fun handles(): Boolean = appContext != null && style != STYLE_CLASSIC
 
     @JvmStatic
     fun supportsRichHaptics(): Boolean = hasPrimitives

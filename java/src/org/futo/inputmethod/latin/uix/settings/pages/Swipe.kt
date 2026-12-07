@@ -267,6 +267,12 @@ val SwipeMenu = UserSettingsMenu(
                 }
             )
         }.copy(visibilityCheck = { useSharedPrefsBool(SwipeLearning.PREF_ENABLED, true).value }),
+        userSettingToggleSharedPrefs(
+            title = R.string.slate_swipe_log_title,
+            subtitle = R.string.slate_swipe_log_subtitle,
+            key = SwipeLearning.PREF_TRACE,
+            default = {false},
+        ).copy(visibilityCheck = { useSharedPrefsBool(SwipeLearning.PREF_ENABLED, true).value }),
 
         // KASROZ is primarily for English and the menu isn't translated, so it's hidden if user
         // doesn't have English layout

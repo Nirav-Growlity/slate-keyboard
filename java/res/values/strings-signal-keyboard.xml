@@ -20,6 +20,8 @@
     <string name="slate_learn_swipe_subtitle" translatable="false">When you fix a swiped word, Slate remembers which word you meant and puts it first next time</string>
     <string name="slate_swipe_reset" translatable="false">Forget swipe learning</string>
     <string name="slate_swipe_reset_done" translatable="false">Swipe learning reset</string>
+    <string name="slate_swipe_log_title" translatable="false">Keep a swipe log for tuning</string>
+    <string name="slate_swipe_log_subtitle" translatable="false">Saves your swipe shapes and the words you kept, only on this phone, to help improve swipe typing later. Off deletes it.</string>
     <!-- Slate: typing accuracy -->
     <string name="slate_learn_touch_title" translatable="false">Learn where I tap</string>
     <string name="slate_learn_touch_subtitle" translatable="false">Learns where your fingers actually land on each key and moves the key targets to match, so fewer letters go to the key next door</string>

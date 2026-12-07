@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 import java.util.Locale
 
 /**
@@ -32,6 +33,7 @@ object KeptWords {
     @Synchronized
     fun init(context: Context) {
         if (prefs != null) return
+        if (!context.isDirectBootUnlocked) return // not readable before the first unlock; retried later
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
         val loaded = LinkedHashSet<String>()
