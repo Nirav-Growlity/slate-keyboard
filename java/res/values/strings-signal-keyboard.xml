@@ -9,6 +9,11 @@
     <!-- Slate: on-device learning -->
     <string name="slate_learning_title" translatable="false">Learning from your typing</string>
     <string name="slate_learning_subtitle" translatable="false">Your model trains on what you type while the phone charges</string>
+    <!-- Slate: swipe learning -->
+    <string name="slate_learn_swipe_title" translatable="false">Learn from my swipe corrections</string>
+    <string name="slate_learn_swipe_subtitle" translatable="false">When you fix a swiped word, Slate remembers which word you meant and puts it first next time</string>
+    <string name="slate_swipe_reset" translatable="false">Forget swipe learning</string>
+    <string name="slate_swipe_reset_done" translatable="false">Swipe learning reset</string>
     <!-- Slate: typing accuracy -->
     <string name="slate_learn_touch_title" translatable="false">Learn where I tap</string>
     <string name="slate_learn_touch_subtitle" translatable="false">Learns where your fingers actually land on each key and moves the key targets to match, so fewer letters go to the key next door</string>

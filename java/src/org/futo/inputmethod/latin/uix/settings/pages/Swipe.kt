@@ -18,7 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import android.widget.Toast
+import org.futo.inputmethod.latin.SwipeLearning
+import org.futo.inputmethod.latin.uix.settings.useSharedPrefsBool
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.Center
@@ -231,6 +236,37 @@ val SwipeMenu = UserSettingsMenu(
             key = Settings.PREF_GESTURE_INPUT_SENSITIVITY,
             default = {false},
         ),
+
+        // Slate: learn from swipe corrections (SwipeLearning)
+        userSettingToggleSharedPrefs(
+            title = R.string.slate_learn_swipe_title,
+            subtitle = R.string.slate_learn_swipe_subtitle,
+            key = SwipeLearning.PREF_ENABLED,
+            default = {true},
+        ),
+        userSettingDecorationOnly {
+            val context = LocalContext.current
+            var acc by remember { mutableStateOf(SwipeLearning.accuracy(context)) }
+            val subtitle = when {
+                acc.swipes < 10 -> "Swipe a bit more to see your accuracy (${acc.swipes} swipes so far)"
+                else -> {
+                    val pct = acc.shownRight * 100 / acc.swipes
+                    val base = acc.decoderRight * 100 / acc.swipes
+                    "Top guess right $pct% of your last ${acc.swipes} swipes" +
+                        (if (acc.fixed + acc.broken > 0) " (without learning: $base%)" else "")
+                }
+            }
+            NavigationItem(
+                title = stringResource(R.string.slate_swipe_reset),
+                subtitle = subtitle,
+                style = NavigationItemStyle.MiscNoArrow,
+                navigate = {
+                    SwipeLearning.reset(context)
+                    acc = SwipeLearning.accuracy(context)
+                    Toast.makeText(context, R.string.slate_swipe_reset_done, Toast.LENGTH_SHORT).show()
+                }
+            )
+        }.copy(visibilityCheck = { useSharedPrefsBool(SwipeLearning.PREF_ENABLED, true).value }),
 
         // KASROZ is primarily for English and the menu isn't translated, so it's hidden if user
         // doesn't have English layout

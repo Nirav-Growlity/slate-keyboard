@@ -391,6 +391,7 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
         trieWeights: FloatArray
     ): ArrayList<SuggestedWords.SuggestedWordInfo>? {
         if(context.getSetting(LegacySwipeSetting) == true) return null
+        SwipeLearning.init(context) // Slate
 
         if(!composedData.mIsBatchMode && composedData.mInputPointers.pointerSize == 0 && composedData.mTypedWord.isEmpty()) {
             return getPredictions(
@@ -509,16 +510,57 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
             Log.d("SwipeDecoderDictionary", "outputs = ${results.joinToString { "Word(\"${it.word}\", score=${it.score}, lm=${it.lmScore}, ctc=${it.ctcScore})" }}")
         }
 
-        val list = ArrayList<SuggestedWords.SuggestedWordInfo>(results.size)
-        results.forEach {
+        // Slate: on the final result, move a word the user keeps correcting to to the top
+        // (SwipeLearning), and remember the candidates to see what the user ends up keeping.
+        val resultList = results.toList()
+        var shownOrder = resultList.indices.toList()
+        if(useHighBeam && resultList.isNotEmpty()) {
+            val words = resultList.map { it.word }
+            val prevWord = wordsContext.lastOrNull()
+            shownOrder = SwipeLearning.rerank(words, prevWord)
+            val scores = resultList.map { it.score }
+            val ctxCopy = wordsContext.toList()
+            val leftCopy = left.toList()
+            val rightCopy = right.toList()
+            SwipeLearning.onFinalResults(words, shownOrder.map { words[it] }, prevWord) {
+                traceJson(ctxCopy, words, scores, leftCopy, rightCopy)
+            }
+        }
+        val topScore = resultList.firstOrNull()?.let { (it.score * 1000.0f + 10000.0f).toInt() } ?: 0
+
+        val list = ArrayList<SuggestedWords.SuggestedWordInfo>(resultList.size)
+        shownOrder.forEachIndexed { pos, idx ->
+            val it = resultList[idx]
+            val score = if(pos == 0 && idx != 0) topScore + 1 else (it.score * 1000.0f + 10000.0f).toInt()
             list.add(SuggestedWords.SuggestedWordInfo(
-                it.word, "", (it.score * 1000.0f + 10000.0f).toInt(), SuggestedWords.SuggestedWordInfo.KIND_CORRECTION, this, 0, 0
+                it.word, "", score, SuggestedWords.SuggestedWordInfo.KIND_CORRECTION, this, 0, 0
             ).apply {
                 mOriginatesFromSwipeModel = true
             })
         }
 
         return list
+    }
+
+    // Slate: one swipe as JSON for the local replay log (points downsampled to <= 64 per segment)
+    private fun segJson(seg: SwipeDecoder.SwipeSeg): String {
+        val n = minOf(seg.x.size, seg.y.size, seg.t.size)
+        if(n == 0) return "[]"
+        val step = maxOf(1, (n + 63) / 64)
+        val idx = ((0 until n step step).toList() + (n - 1)).distinct()
+        return idx.joinToString(",", "[", "]") {
+            String.format(Locale.ROOT, "[%.4f,%.4f,%.0f]", seg.x[it], seg.y[it], seg.t[it])
+        }
+    }
+
+    private fun traceJson(ctx: List<String>, words: List<String>, scores: List<Float>,
+                          left: List<SwipeDecoder.SwipeSeg>, right: List<SwipeDecoder.SwipeSeg>): String {
+        fun strs(l: List<String>) = l.joinToString(",", "[", "]") { "\"" + SwipeLearning.esc(it) + "\"" }
+        return "{\"time\":${System.currentTimeMillis()},\"layout\":\"" + SwipeLearning.esc(appliedLayoutInfo.letters.toString().take(60)) + "\"" +
+            ",\"ctx\":" + strs(ctx) + ",\"cands\":" + strs(words) +
+            ",\"scores\":" + scores.joinToString(",", "[", "]") { String.format(Locale.ROOT, "%.3f", it) } +
+            ",\"left\":" + left.joinToString(",", "[", "]") { segJson(it) } +
+            ",\"right\":" + right.joinToString(",", "[", "]") { segJson(it) }
     }
 
     data class PendingLayoutInfo(val layout: LayoutInfoForModel, val tries: List<Long>)
