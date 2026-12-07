@@ -254,7 +254,9 @@ public final class Suggest {
                 // TODO: we may want to have shortcut-only entries auto-correct in the future.
                 || suggestionResults.first().isKindOf(SuggestedWordInfo.KIND_SHORTCUT)
                 // Don't do it if it looks like a URL (or email address)
-                || StringUtils.lastPartLooksLikeURL(typedWordString)) {
+                || StringUtils.lastPartLooksLikeURL(typedWordString)
+                // Slate: the person undid this correction before (KeptWords)
+                || KeptWords.contains(typedWordString)) {
             hasAutoCorrection = false;
         } else {
             final SuggestedWordInfo firstSuggestion = suggestionResults.first();

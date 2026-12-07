@@ -33,6 +33,12 @@ public class KeyDetector {
     private Keyboard mKeyboard;
     private int mCorrectionX;
     private int mCorrectionY;
+    // Slate: the main keyboard moves taps by the learned per-row offset (TouchAdaptation)
+    private boolean mAdaptive = false;
+
+    public void setAdaptive(final boolean adaptive) {
+        mAdaptive = adaptive;
+    }
 
     @Nullable
     private Set<Integer> mBoostedCodePoints;
@@ -77,7 +83,8 @@ public class KeyDetector {
 
     // TODO: Remove vertical correction.
     public int getTouchY(final int y) {
-        return y + mCorrectionY;
+        final int touchY = y + mCorrectionY;
+        return mAdaptive ? TouchAdaptation.adjustY(mKeyboard, touchY) : touchY;
     }
 
     public Keyboard getKeyboard() {

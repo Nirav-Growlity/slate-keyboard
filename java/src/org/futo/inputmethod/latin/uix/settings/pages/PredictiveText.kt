@@ -1,12 +1,14 @@
 package org.futo.inputmethod.latin.uix.settings.pages
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import org.futo.inputmethod.keyboard.TouchAdaptation
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.USE_TRANSFORMER_FINETUNING
@@ -100,6 +102,31 @@ val PredictiveTextMenu = UserSettingsMenu(
             subtitle = R.string.prediction_settings_smart_keyhit_detection_subtitle,
             key = Settings.PREF_USE_DICT_KEY_BOOSTING,
             default = {true}
+        ),
+
+        // Slate: adaptive key targets (TouchAdaptation)
+        userSettingToggleSharedPrefs(
+            title = R.string.slate_learn_touch_title,
+            subtitle = R.string.slate_learn_touch_subtitle,
+            key = TouchAdaptation.PREF_ENABLED,
+            default = {true}
+        ),
+        userSettingNavigationItem(
+            title = R.string.slate_learn_touch_reset,
+            style = NavigationItemStyle.MiscNoArrow,
+            navigate = { nav ->
+                TouchAdaptation.reset(nav.context)
+                Toast.makeText(nav.context, R.string.slate_learn_touch_reset_done, Toast.LENGTH_SHORT).show()
+            }
+        ),
+
+        // Slate: words kept by undoing a correction (KeptWords)
+        userSettingNavigationItem(
+            title = R.string.slate_kept_words_title,
+            subtitle = R.string.slate_kept_words_subtitle,
+            style = NavigationItemStyle.HomeSecondary,
+            icon = R.drawable.book,
+            navigateTo = KEPT_WORDS_NAV_PATH
         ),
 
         userSettingToggleSharedPrefs(

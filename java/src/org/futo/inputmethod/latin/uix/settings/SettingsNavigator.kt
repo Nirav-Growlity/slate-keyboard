@@ -187,6 +187,7 @@ fun SettingsNavigator(
             page("dynamicpalette") { DevPaletteScreen(navController) }
             page("devkeyboard") { DevKeyboardScreen(navController) }
             page("blacklist") { BlacklistScreen(navController) }
+            page(org.futo.inputmethod.latin.uix.settings.pages.KEPT_WORDS_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.KeptWordsScreen(navController) } // Slate
             page("aiApps") { org.futo.inputmethod.latin.uix.settings.pages.AiAppsScreen(navController) }
             page(org.futo.inputmethod.latin.uix.actions.gif.GifStickerSettings.NAV_PATH) { org.futo.inputmethod.latin.uix.actions.gif.GifStickerSettingsScreen(navController) }
             page(org.futo.inputmethod.latin.uix.settings.pages.ABOUT_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.AboutScreen(navController) } // Slate

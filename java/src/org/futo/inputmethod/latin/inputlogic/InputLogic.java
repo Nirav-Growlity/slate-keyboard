@@ -34,6 +34,8 @@ import org.futo.inputmethod.event.Event;
 import org.futo.inputmethod.event.InputTransaction;
 import org.futo.inputmethod.keyboard.Keyboard;
 import org.futo.inputmethod.keyboard.KeyboardSwitcher;
+import org.futo.inputmethod.keyboard.TouchAdaptation;
+import org.futo.inputmethod.latin.KeptWords;
 import org.futo.inputmethod.latin.BinaryDictionary;
 import org.futo.inputmethod.latin.DictionaryFacilitator;
 import org.futo.inputmethod.latin.LastComposedWord;
@@ -507,6 +509,10 @@ public final class InputLogic {
             return inputTransaction;
         }
 
+        // Slate: tapping the word as typed while a correction was pending means "I meant this"
+        if (suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) && suggestedWords.mWillAutoCorrect) {
+            KeptWords.add(mImeHelper.getContext(), suggestion);
+        }
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
                 LastComposedWord.NOT_A_SEPARATOR, suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) ? 3 : 1);
         mConnection.endBatchEdit();
@@ -2231,6 +2237,11 @@ public final class InputLogic {
             unlearnWord(committedWordString, inputTransaction.mSettingsValues,
                     Constants.EVENT_REVERT);
         }
+        // Slate: the person undid this correction, so never make it again
+        if (!originallyTypedWordString.isEmpty()
+                && !originallyTypedWordString.equals(committedWordString)) {
+            KeptWords.add(mImeHelper.getContext(), originallyTypedWordString);
+        }
         final String stringToCommit = originallyTypedWord +
                 (usePhantomSpace ? "" : separatorString);
         final SpannableString textToCommit = new SpannableString(stringToCommit);
@@ -2816,6 +2827,11 @@ public final class InputLogic {
         // what user typed. Note: currently this is done much later in
         // LastComposedWord#didCommitTypedWord by string equality of the remembered
         // strings.
+        // Slate: learn how far from the key middles this person taps (letters of the final word)
+        if (!mWordComposer.isBatchMode() && !mWordComposer.isResumed()) {
+            TouchAdaptation.learn(KeyboardSwitcher.getInstance().getKeyboard(),
+                    mWordComposer.getInputPointers(), mWordComposer.getTypedWord(), chosenWord);
+        }
         mLastComposedWord = mWordComposer.commitWord(commitType,
                 chosenWordWithSuggestions, separatorString, ngramContext);
         if (DebugFlags.DEBUG_ENABLED) {

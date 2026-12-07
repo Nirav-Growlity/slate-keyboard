@@ -164,6 +164,7 @@ public class LatinIMELegacy implements KeyboardActionListener,
 
     public void onCreate() {
         Settings.init(mInputMethodService);
+        KeptWords.init(mInputMethodService); // Slate
         RichInputMethodManager.init(mInputMethodService);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(mInputMethodService);
