@@ -385,6 +385,17 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         return Constants.isValidCoordinate(y) ? mKeyDetector.getTouchY(y) : y;
     }
 
+    // Slate: the same, corrected for the learned tap offsets (needs both coordinates)
+    public int getKeyX(final int x, final int y) {
+        return Constants.isValidCoordinate(x) && Constants.isValidCoordinate(y)
+                ? mKeyDetector.getTouchX(x, y) : getKeyX(x);
+    }
+
+    public int getKeyY(final int x, final int y) {
+        return Constants.isValidCoordinate(x) && Constants.isValidCoordinate(y)
+                ? mKeyDetector.getTouchY(x, y) : getKeyY(y);
+    }
+
     /**
      * Attaches a keyboard to this view. The keyboard can be switched at any time and the
      * view will re-layout itself to accommodate the keyboard.

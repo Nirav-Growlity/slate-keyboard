@@ -83,8 +83,19 @@ public class KeyDetector {
 
     // TODO: Remove vertical correction.
     public int getTouchY(final int y) {
-        final int touchY = y + mCorrectionY;
-        return mAdaptive ? TouchAdaptation.adjustY(mKeyboard, touchY) : touchY;
+        return y + mCorrectionY;
+    }
+
+    // Slate: corrected for the learned per-key tap offsets (TouchAdaptation); x and y together,
+    // because the correction depends on both.
+    public int getTouchX(final int x, final int y) {
+        final int touchX = getTouchX(x);
+        return mAdaptive ? TouchAdaptation.adjustX(mKeyboard, touchX, getTouchY(y)) : touchX;
+    }
+
+    public int getTouchY(final int x, final int y) {
+        final int touchY = getTouchY(y);
+        return mAdaptive ? TouchAdaptation.adjustY(mKeyboard, getTouchX(x), touchY) : touchY;
     }
 
     public Keyboard getKeyboard() {
@@ -106,8 +117,8 @@ public class KeyDetector {
         if (mKeyboard == null) {
             return null;
         }
-        final int touchX = getTouchX(x);
-        final int touchY = getTouchY(y);
+        final int touchX = getTouchX(x, y);
+        final int touchY = getTouchY(x, y);
 
         float minDistance = Float.POSITIVE_INFINITY;
         Key primaryKey = null;

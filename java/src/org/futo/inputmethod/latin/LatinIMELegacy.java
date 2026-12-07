@@ -721,8 +721,8 @@ public class LatinIMELegacy implements KeyboardActionListener,
         // TODO: We should reconsider which coordinate system should be used to represent
         // keyboard event. Also we should pull this up -- LatinIME has no business doing
         // this transformation, it should be done already before calling onEvent.
-        final int keyX = mainKeyboardView.getKeyX(x);
-        final int keyY = mainKeyboardView.getKeyY(y);
+        final int keyX = mainKeyboardView.getKeyX(x, y); // Slate: learned tap offsets
+        final int keyY = mainKeyboardView.getKeyY(x, y);
         final Event event = createSoftwareKeypressEvent(getCodePointForKeyboard(codePoint),
                 keyX, keyY, isKeyRepeat);
         onEvent(event);

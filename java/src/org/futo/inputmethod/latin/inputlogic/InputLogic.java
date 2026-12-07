@@ -2827,7 +2827,7 @@ public final class InputLogic {
         // what user typed. Note: currently this is done much later in
         // LastComposedWord#didCommitTypedWord by string equality of the remembered
         // strings.
-        // Slate: learn how far from the key middles this person taps (letters of the final word)
+        // Slate: learn how far from the key middles this person taps (only words kept as typed)
         if (!mWordComposer.isBatchMode() && !mWordComposer.isResumed()) {
             TouchAdaptation.learn(KeyboardSwitcher.getInstance().getKeyboard(),
                     mWordComposer.getInputPointers(), mWordComposer.getTypedWord(), chosenWord);
