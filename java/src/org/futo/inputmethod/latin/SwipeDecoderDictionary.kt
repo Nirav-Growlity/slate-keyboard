@@ -512,7 +512,7 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
 
         // Slate: on the final result, move a word the user keeps correcting to to the top
         // (SwipeLearning), and remember the candidates to see what the user ends up keeping.
-        val resultList = results.toList()
+        val resultList = results.sortedByDescending { it.score } // best first, as FUTO shows them
         var shownOrder = resultList.indices.toList()
         if(useHighBeam && resultList.isNotEmpty()) {
             val words = resultList.map { it.word }

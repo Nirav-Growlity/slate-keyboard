@@ -42,7 +42,7 @@ const val SLATE_PROFILES_NAV_PATH = "slateProfiles"
 const val SLATE_PROFILE_NAV_PATH = "slateProfile"
 
 private fun appNames(labels: Map<String, String>, apps: Collection<String>): String =
-    apps.map { labels[it] ?: it }.sorted().joinToString(", ")
+    apps.map { labels[it] ?: (if (it == AiAppAllowlist.SIGNAL) "Signal" else it) }.sorted().joinToString(", ")
 
 @Composable
 private fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
