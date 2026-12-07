@@ -365,6 +365,9 @@ class SlateTrainingJobService : JobService() {
                 Log.e("SlateTraining", "Training crashed", e)
             } finally {
                 jobFinished(params, false)
+                // This process only exists for training: exit so its memory is returned right away
+                android.os.Handler(android.os.Looper.getMainLooper())
+                    .postDelayed({ Process.killProcess(Process.myPid()) }, 3000)
             }
         }.apply { name = "SlateTraining"; priority = Thread.MIN_PRIORITY }.start()
         return true
