@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,8 +78,9 @@ private fun KeyPill(key: String) {
         color = c.onFill,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
         modifier = Modifier
-            .widthIn(max = 120.dp)
+            .widthIn(min = 52.dp, max = 120.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(c.fill)
             .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -107,6 +109,8 @@ private fun ShortcutFields(
         modifier = Modifier.fillMaxWidth(),
         label = { Text("Turns into") }, placeholder = { Text("e.g. on my way") },
         minLines = 1, maxLines = 5,
+        // Exactly what the person types: no autocorrect, no forced capital
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         shape = RoundedCornerShape(14.dp), colors = slateTextFieldColors()
     )
     val note = when {

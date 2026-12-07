@@ -120,6 +120,8 @@ public final class InputLogic {
     private boolean mSlateInTextInput = false;
     // Slate: set while a shortcut expansion is committed: its text is not learned
     private boolean mSlateSkipLearning = false;
+    // Slate: the last commit was a text shortcut (undoing it doesn't make the shortcut a kept word)
+    private boolean mSlateLastWasShortcut = false;
 
     /** Slate: the shortcut text for the composing word, if [separator] is a typed space or punctuation. */
     private String slateShortcutFor(final SettingsValues settingsValues, final String typedWord,
@@ -2297,7 +2299,7 @@ public final class InputLogic {
                     Constants.EVENT_REVERT);
         }
         // Slate: the person undid this correction, so never make it again
-        if (!originallyTypedWordString.isEmpty()
+        if (!originallyTypedWordString.isEmpty() && !mSlateLastWasShortcut
                 && !originallyTypedWordString.equals(committedWordString)) {
             KeptWords.add(mImeHelper.getContext(), originallyTypedWordString);
         }
@@ -2771,6 +2773,7 @@ public final class InputLogic {
                     mSlateSkipLearning = false;
                 }
                 mSlateUndoableCorrection = true;
+                mSlateLastWasShortcut = true;
                 org.futo.inputmethod.latin.SlateStats.onShortcut(typedWord.length(), shortcutText.length());
                 return true;
             }
@@ -2826,6 +2829,7 @@ public final class InputLogic {
                 mSlateSkipLearning = false;
             }
             mSlateUndoableCorrection = !isBatchMode && !typedWord.equalsIgnoreCase(stringToCommit); // Slate
+            mSlateLastWasShortcut = shortcutText != null;
             if (!typedWord.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
@@ -2869,6 +2873,7 @@ public final class InputLogic {
     private void commitChosenWord(final SettingsValues settingsValues, final String chosenWord,
             final int commitType, final String separatorString, final int importance) {
         mSlateUndoableCorrection = false; // Slate: set again by the autocorrect path
+        mSlateLastWasShortcut = false;
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = System.currentTimeMillis();
