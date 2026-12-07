@@ -2,7 +2,7 @@ package org.futo.inputmethod.keyboard
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.preference.PreferenceManager
+import android.preference.PreferenceManager
 import org.futo.inputmethod.latin.common.InputPointers
 import java.lang.ref.WeakReference
 import kotlin.math.abs
@@ -59,6 +59,7 @@ object TouchAdaptation {
             dy[i] = p.getFloat("dy$i", PRIOR_DY[i]).coerceIn(-MAX_DY, MAX_DY)
             count[i] = p.getFloat("n$i", 0f)
         }
+        @Suppress("DEPRECATION")
         val defaults = PreferenceManager.getDefaultSharedPreferences(app)
         enabled = defaults.getBoolean(PREF_ENABLED, true)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->

@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -12,6 +13,7 @@ import org.futo.inputmethod.keyboard.TouchAdaptation
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.USE_TRANSFORMER_FINETUNING
+import org.futo.inputmethod.latin.uix.settings.NavigationItem
 import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
 import org.futo.inputmethod.latin.uix.settings.Tip
 import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
@@ -111,14 +113,17 @@ val PredictiveTextMenu = UserSettingsMenu(
             key = TouchAdaptation.PREF_ENABLED,
             default = {true}
         ),
-        userSettingNavigationItem(
-            title = R.string.slate_learn_touch_reset,
-            style = NavigationItemStyle.MiscNoArrow,
-            navigate = { nav ->
-                TouchAdaptation.reset(nav.context)
-                Toast.makeText(nav.context, R.string.slate_learn_touch_reset_done, Toast.LENGTH_SHORT).show()
-            }
-        ),
+        userSettingDecorationOnly {
+            val context = LocalContext.current
+            NavigationItem(
+                title = stringResource(R.string.slate_learn_touch_reset),
+                style = NavigationItemStyle.MiscNoArrow,
+                navigate = {
+                    TouchAdaptation.reset(context)
+                    Toast.makeText(context, R.string.slate_learn_touch_reset_done, Toast.LENGTH_SHORT).show()
+                }
+            )
+        }.copy(visibilityCheck = { useSharedPrefsBool(TouchAdaptation.PREF_ENABLED, true).value }),
 
         // Slate: words kept by undoing a correction (KeptWords)
         userSettingNavigationItem(
