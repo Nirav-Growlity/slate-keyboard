@@ -56,12 +56,39 @@ public final class AudioAndHapticFeedbackManager {
     private void initInternal(final Context context) {
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        SlateHaptics.init(context);
     }
 
     public void performHapticAndAudioFeedback(final int code,
             final View viewToPerformHapticFeedbackOn) {
-        performHapticFeedback(viewToPerformHapticFeedbackOn, false);
+        performHapticFeedback(viewToPerformHapticFeedbackOn, code, 0);
         performAudioFeedback(code);
+    }
+
+    /**
+     * Slate: plays one of Slate's haptics (SlateHaptics) if keyboard vibration is on and a Slate
+     * haptic style is chosen. Returns false when the caller should fall back to its old feedback.
+     */
+    public boolean performSlateHaptic(final View view, final SlateHaptics.Kind kind) {
+        if (mSettingsValues == null || !mSettingsValues.mVibrateOn) return true; // nothing to do
+        if (!SlateHaptics.handles()) return false;
+        SlateHaptics.play(view, kind);
+        return true;
+    }
+
+    /** Slate: key press feedback that depends on which key it was. */
+    public void performHapticFeedback(final View view, final int code, final int repeatCount) {
+        if (mSettingsValues == null || !mSettingsValues.mVibrateOn) return;
+        if (SlateHaptics.handles()) {
+            SlateHaptics.key(view, code, repeatCount);
+            return;
+        }
+        performHapticFeedback(view, repeatCount > 0);
+    }
+
+    /** Slate: the long-press popup opened. */
+    public void performLongPressHaptic(final View view) {
+        if (!performSlateHaptic(view, SlateHaptics.Kind.LONG_PRESS)) performHapticFeedback(view, true);
     }
 
     public boolean hasVibrator() {

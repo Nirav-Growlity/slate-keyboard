@@ -666,8 +666,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     public void onShowMoreKeysPanel(final MoreKeysPanel panel) {
-        AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(
-                this, true);
+        AudioAndHapticFeedbackManager.getInstance().performLongPressHaptic(this); // Slate
 
         locatePreviewPlacerView();
         // Dismiss another {@link MoreKeysPanel} that may be being showed.

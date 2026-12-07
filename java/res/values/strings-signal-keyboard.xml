@@ -9,6 +9,9 @@
     <!-- Slate: on-device learning -->
     <string name="slate_learning_title" translatable="false">Learning from your typing</string>
     <string name="slate_learning_subtitle" translatable="false">Your model trains on what you type while the phone charges</string>
+    <!-- Slate: haptics -->
+    <string name="slate_haptics_style" translatable="false">Vibration style</string>
+    <string name="slate_haptics_strength" translatable="false">Vibration strength</string>
     <!-- Slate: app profiles -->
     <string name="slate_profiles_title" translatable="false">App profiles</string>
     <string name="slate_profiles_subtitle" translatable="false">Each group of apps learns its own words, so Signal words stay in Signal</string>

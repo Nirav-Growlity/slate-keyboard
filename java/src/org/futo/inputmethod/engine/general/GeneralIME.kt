@@ -452,7 +452,12 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
                     )
 
                     if(settings.current.mVibrateOn) {
-                        helper.keyboardSwitcher.mainKeyboardView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
+                        val kv = helper.keyboardSwitcher.mainKeyboardView
+                        // Slate: a soft click when the swiped word lands
+                        if(!org.futo.inputmethod.latin.AudioAndHapticFeedbackManager.getInstance()
+                                .performSlateHaptic(kv, org.futo.inputmethod.latin.SlateHaptics.Kind.SWIPE_DONE)) {
+                            kv?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
+                        }
                     }
                 }
                 if(Looper.myLooper() != Looper.getMainLooper()) {
@@ -815,6 +820,10 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
 
     fun cursorStepped(steps: Int, overWords: Boolean) {
         if(!settings.current.mVibrateOn) return
+        // Slate: fine ticks while sliding the cursor / deleting word by word
+        if(org.futo.inputmethod.latin.AudioAndHapticFeedbackManager.getInstance().performSlateHaptic(
+                helper.keyboardSwitcher.mainKeyboardView,
+                if(overWords) org.futo.inputmethod.latin.SlateHaptics.Kind.CURSOR_WORD else org.futo.inputmethod.latin.SlateHaptics.Kind.CURSOR)) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             helper.keyboardSwitcher.mainKeyboardView?.performHapticFeedback(

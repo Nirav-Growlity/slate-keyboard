@@ -2755,6 +2755,11 @@ public final class InputLogic {
                 mConnection.commitCorrection(new CorrectionInfo(
                         mConnection.getExpectedSelectionEnd() - stringToCommit.length(),
                         "", stringToCommit));
+                // Slate: feel it when autocorrect changed the word (not for swipes or capitals)
+                if (!isBatchMode && !typedWord.equalsIgnoreCase(stringToCommit)) {
+                    org.futo.inputmethod.latin.AudioAndHapticFeedbackManager.getInstance().performSlateHaptic(
+                            null, org.futo.inputmethod.latin.SlateHaptics.Kind.AUTOCORRECT);
+                }
                 String prevWordsContext = (autoCorrectionOrNull != null)
                         ? autoCorrectionOrNull.mPrevWordsContext
                         : "";

@@ -867,7 +867,7 @@ public class LatinIMELegacy implements KeyboardActionListener,
         }
         final AudioAndHapticFeedbackManager feedbackManager =
                 AudioAndHapticFeedbackManager.getInstance();
-        feedbackManager.performHapticFeedback(keyboardView, repeatCount > 0);
+        feedbackManager.performHapticFeedback(keyboardView, code, repeatCount); // Slate: per-key haptics
         feedbackManager.performAudioFeedback(code);
     }
 
@@ -889,6 +889,13 @@ public class LatinIMELegacy implements KeyboardActionListener,
     @Override
     public void onReleaseKey(final int primaryCode, final boolean withSliding) {
         mKeyboardSwitcher.onReleaseKey(primaryCode, withSliding, getCurrentAutoCapsState());
+        // Slate: "Mechanical" haptics also tick when the key is let go
+        if (!withSliding && primaryCode != Constants.CODE_DELETE) {
+            final MainKeyboardView keyboardView = mKeyboardSwitcher.getMainKeyboardView();
+            if (keyboardView == null || !keyboardView.isInDraggingFinger()) {
+                AudioAndHapticFeedbackManager.getInstance().performSlateHaptic(keyboardView, SlateHaptics.Kind.RELEASE);
+            }
+        }
     }
 
     private HardwareEventDecoder getHardwareKeyEventDecoder(final int deviceId) {
