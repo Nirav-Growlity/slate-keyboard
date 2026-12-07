@@ -113,6 +113,19 @@ public final class InputLogic {
     private final DictionaryFacilitator mDictionaryFacilitator;
 
     public LastComposedWord mLastComposedWord = LastComposedWord.NOT_A_COMPOSED_WORD;
+    // Slate: the last commit was an autocorrection (or a text shortcut) the undo chip can revert
+    private boolean mSlateUndoableCorrection = false;
+
+    /** Slate: the word as typed, while the last word's autocorrection can still be undone. */
+    public String slateUndoableTypedWord() {
+        if (!mSlateUndoableCorrection || mWordComposer.isComposingWord()
+                || !mLastComposedWord.canRevertCommit()) return null;
+        final String committed = mLastComposedWord.mCommittedWord.toString();
+        final String expected = committed + mLastComposedWord.mSeparatorString;
+        final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
+        if (before == null || !TextUtils.equals(before, expected)) return null;
+        return mLastComposedWord.mTypedWord;
+    }
     
     public final WordComposer mWordComposer;
     public final RichInputConnection mConnection;
@@ -386,6 +399,9 @@ public final class InputLogic {
         if(event.mKeyCode == Constants.CODE_OUTPUT_TEXT_WITH_SPACES) {
             if(mConnection.cursorNotPrecededByWhitespace()) mConnection.commitText(" ", 1);
         }
+        // Slate: learn which emoji follows which word
+        org.futo.inputmethod.latin.SlateEmojiHabits.onTextEntered(mImeHelper.getContext(), text,
+                mConnection.getTextBeforeCursor(48, 0));
         mConnection.commitText(text, 1);
         StatsUtils.onWordCommitUserTyped(mEnteredText, mWordComposer.isBatchMode());
 
@@ -453,9 +469,29 @@ public final class InputLogic {
         final Event event = Event.createSuggestionPickedEvent(suggestionInfo);
         final InputTransaction inputTransaction = new InputTransaction(settingsValues,
                 event, SystemClock.uptimeMillis(), mSpaceState, keyboardShiftState);
+        if (suggestionInfo.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION)) { // Slate: emoji habits
+            org.futo.inputmethod.latin.SlateStats.onEmoji();
+            org.futo.inputmethod.latin.SlateEmojiHabits.onEmoji(mImeHelper.getContext(), suggestion,
+                    mWordComposer.isComposingWord() ? mWordComposer.getTypedWord()
+                            : org.futo.inputmethod.latin.SlateEmojiHabits.lastWord(mConnection.getTextBeforeCursor(48, 0)));
+        }
         // Manual pick affects the contents of the editor, so we take note of this. It's important
         // for the sequence of language switching.
         inputTransaction.setDidAffectContents();
+
+        // Slate: the undo chip puts back the word as typed (and keeps it from being corrected again)
+        if (org.futo.inputmethod.latin.SlateUndoChip.isChip(suggestionInfo)) {
+            inputTransaction.setRequiresUpdateSuggestions();
+            final String typed = slateUndoableTypedWord();
+            if (typed != null) {
+                mConnection.beginBatchEdit();
+                revertCommit(inputTransaction, settingsValues);
+                mConnection.endBatchEdit();
+                StatsUtils.onRevertAutoCorrect(mImeHelper.getContext(), typed);
+            }
+            mSlateUndoableCorrection = false;
+            return inputTransaction;
+        }
 
         if(suggestionInfo.mKindAndFlags == SuggestedWordInfo.KIND_UNDO) {
             inputTransaction.setRequiresUpdateSuggestions();
@@ -2708,6 +2744,8 @@ public final class InputLogic {
             if (shortcutText != null) {
                 commitChosenWord(settingsValues, shortcutText,
                         LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separatorString, 0);
+                mSlateUndoableCorrection = true;
+                org.futo.inputmethod.latin.SlateStats.onShortcut(typedWord.length(), shortcutText.length());
                 return;
             }
             commitChosenWord(settingsValues, typedWord,
@@ -2756,6 +2794,7 @@ public final class InputLogic {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, stringToCommit,
                     LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
+            mSlateUndoableCorrection = !isBatchMode && !typedWord.equalsIgnoreCase(stringToCommit); // Slate
             if (!typedWord.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
@@ -2774,9 +2813,13 @@ public final class InputLogic {
                 String prevWordsContext = (autoCorrectionOrNull != null)
                         ? autoCorrectionOrNull.mPrevWordsContext
                         : "";
-                StatsUtils.onAutoCorrection(typedWord, stringToCommit, isBatchMode,
-                        mDictionaryFacilitator, prevWordsContext);
-                StatsUtils.onWordCommitAutoCorrect(stringToCommit, isBatchMode);
+                if (shortcutText != null) { // Slate: a text shortcut, not a correction
+                    org.futo.inputmethod.latin.SlateStats.onShortcut(typedWord.length(), shortcutText.length());
+                } else {
+                    StatsUtils.onAutoCorrection(typedWord, stringToCommit, isBatchMode,
+                            mDictionaryFacilitator, prevWordsContext);
+                    StatsUtils.onWordCommitAutoCorrect(stringToCommit, isBatchMode);
+                }
             } else {
                 StatsUtils.onWordCommitUserTyped(stringToCommit, isBatchMode);
             }
@@ -2794,6 +2837,7 @@ public final class InputLogic {
      */
     private void commitChosenWord(final SettingsValues settingsValues, final String chosenWord,
             final int commitType, final String separatorString, final int importance) {
+        mSlateUndoableCorrection = false; // Slate: set again by the autocorrect path
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = System.currentTimeMillis();

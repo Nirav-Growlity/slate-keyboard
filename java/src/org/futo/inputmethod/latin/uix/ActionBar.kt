@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -361,7 +362,16 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
                     .align(Center)
                     .padding(2.dp)
                     .testTag("SuggestionItemText")
-                if(isVerbatim) {
+                if(org.futo.inputmethod.latin.SlateUndoChip.isChip(wordInfo)) {
+                    // Slate: undo chip, the word as typed after an autocorrection
+                    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Undo correction, keep $word" },
+                        verticalAlignment = CenterVertically) {
+                        Icon(painterResource(R.drawable.undo), contentDescription = null,
+                            tint = color, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(word, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else if(isVerbatim) {
                     AutoFitText('"' + word + '"', style = textStyle.copy(fontStyle = FontStyle.Italic), modifier = modifier)
                 } else {
                     AutoFitText(word, style = textStyle, modifier = modifier)
@@ -439,6 +449,7 @@ fun makeSuggestionLayout(words: SuggestedWords, blacklist: SuggestionBlacklist?,
 
     val sortedMatches = words.mSuggestedWordInfoList.filter {
         it != typedWord && it.kind != KIND_TYPED && it != autocorrectMatch && !emojiMatches.contains(it)
+            && !org.futo.inputmethod.latin.SlateUndoChip.isChip(it) // Slate: drawn in its own slot
             // Do not include the verbatim word when autocorrecting to avoid such duplicate word situation:
             // [ hid | **his** | "hid" ]
             && (isGestureBatch || autocorrectMatch == null || typedWord == null || it.mWord != typedWord.mWord)
@@ -501,7 +512,17 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
         }
     }
 
+    val slateUndo = words.mSuggestedWordInfoList.firstOrNull { org.futo.inputmethod.latin.SlateUndoChip.isChip(it) }
     when {
+        // Slate: undo chip on the left, the best predictions in the middle and on the right
+        slateUndo != null && !layout.isGestureBatch && layout.autocorrectMatch == null -> {
+            suggestionItem(slateUndo)
+            SuggestionSeparator()
+            suggestionItem(layout.sortedMatches.getOrNull(0))
+            SuggestionSeparator()
+            suggestionItem(layout.emojiMatches.firstOrNull() ?: layout.sortedMatches.getOrNull(1))
+        }
+
         layout.isGestureBatch ||
                 (layout.emojiMatches.isEmpty() && layout.presentableSuggestions.size <= 1) ->
             suggestionItem(layout.presentableSuggestions.firstOrNull())

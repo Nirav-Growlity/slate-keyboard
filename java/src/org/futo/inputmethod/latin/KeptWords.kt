@@ -41,6 +41,11 @@ object KeptWords {
         publish(loaded)
     }
 
+    /** Re-reads the saved list (after a backup is restored). */
+    @JvmStatic
+    @Synchronized
+    fun reload(context: Context) { prefs = null; init(context) }
+
     private fun normalize(word: CharSequence): String = word.toString().trim().lowercase(Locale.ROOT)
 
     @JvmStatic

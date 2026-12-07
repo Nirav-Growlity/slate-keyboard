@@ -183,6 +183,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             listOf(it)
         } ?: RichInputMethodManager.getInstance().currentSubtypeLocales
         org.futo.inputmethod.latin.SlateShortcuts.init(context) // Slate: text shortcuts (no-op once loaded)
+        org.futo.inputmethod.latin.SlateEmojiHabits.init(context) // Slate
+        org.futo.inputmethod.latin.SlateStats.init(context) // Slate
         // Slate: each app profile has its own learned words (SlateProfiles)
         val account = org.futo.inputmethod.latin.SlateProfiles.onStartInput(
             context, helper.getCurrentEditorInfo()?.packageName
@@ -442,7 +444,12 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             )
         }
 
-        showSuggestionStrip(words)
+        // Slate: after an autocorrection, offer the word as typed (undo chip)
+        showSuggestionStrip(
+            if (settings.current.mInputAttributes.mShouldShowSuggestions)
+                org.futo.inputmethod.latin.SlateUndoChip.addTo(words, inputLogic.slateUndoableTypedWord())
+            else words
+        )
         when(inputStyle) {
             SuggestedWords.INPUT_STYLE_TAIL_BATCH -> {
                 val updateBatch = {

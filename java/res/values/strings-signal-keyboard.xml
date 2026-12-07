@@ -36,4 +36,6 @@
     <string name="slate_kept_words_clear" translatable="false">Remove all</string>
     <string name="slate_shortcuts_title">Text shortcuts</string>
     <string name="slate_shortcuts_subtitle">Type omw, get \"on my way\"</string>
+    <string name="slate_stats_title">Typing stats</string>
+    <string name="slate_stats_subtitle">Words, swipes and corrections</string>
 </resources>

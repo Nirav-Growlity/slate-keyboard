@@ -95,6 +95,22 @@ object SwipeLearning {
         defaults.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    /** Re-reads saved corrections (after a backup is restored); unsaved ones are dropped. */
+    @JvmStatic
+    @Synchronized
+    fun reload(context: Context) {
+        prefListener?.let {
+            @Suppress("DEPRECATION")
+            PreferenceManager.getDefaultSharedPreferences(context.applicationContext).unregisterOnSharedPreferenceChangeListener(it)
+        }
+        prefs = null
+        pairs.clear()
+        unsaved = 0
+        pending = null
+        deletedPrev = null
+        init(context)
+    }
+
     private fun norm(w: String) = w.lowercase(Locale.ROOT)
 
     private fun count(key: String) = pairs[key] ?: 0

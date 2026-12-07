@@ -72,6 +72,17 @@ object TouchAdaptation {
     private var unsaved = 0
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
+    /** Re-reads the saved touch model (after a backup is restored). */
+    @JvmStatic
+    @Synchronized
+    fun reload(context: Context) {
+        prefs = null
+        unsaved = 0
+        PRIOR_DY.copyInto(rowDy)
+        rowCount.fill(0f); keyDx.fill(0f); keyDy.fill(0f); keyCount.fill(0f)
+        init(context)
+    }
+
     @JvmStatic
     fun init(context: Context) {
         if (prefs != null) return

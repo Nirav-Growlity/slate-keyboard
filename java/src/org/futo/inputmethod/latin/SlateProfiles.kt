@@ -68,6 +68,10 @@ object SlateProfiles {
         defaults.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    /** Re-reads the saved profiles (after a backup is restored). */
+    @Synchronized
+    fun reload(context: Context) { prefs = null; init(context) }
+
     /** Which profile an app belongs to. With profiles off, everything is Personal (one shared history, as before). */
     @JvmStatic
     fun profileFor(context: Context, packageName: String?): String {
@@ -134,6 +138,7 @@ object SlateProfiles {
         val account = accountFor(id) ?: return // Personal is cleared elsewhere, never by accident
         PersonalizationHelper.removeUserHistoryDictionaries(context.applicationContext, account)
         SwipeLearning.forgetProfile(context, id)
+        SlateEmojiHabits.forgetProfile(context, id)
     }
 
     private fun publish(next: List<Profile>) {
