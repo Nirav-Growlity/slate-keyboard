@@ -11,7 +11,7 @@
     <string name="slate_learn_touch_subtitle" translatable="false">Moves the key targets to where your fingers actually land on each row, so fewer letters go to the key next door</string>
     <string name="slate_learn_touch_reset" translatable="false">Forget learned tap positions</string>
     <string name="slate_learn_touch_reset_done" translatable="false">Tap positions reset</string>
-    <string name="slate_kept_words_title" translatable="false">Words Slate won't correct</string>
+    <string name="slate_kept_words_title" translatable="false">Words Slate won\'t correct</string>
     <string name="slate_kept_words_subtitle" translatable="false">Words you kept by undoing a correction</string>
     <string name="slate_kept_words_tip" translatable="false">When you undo a correction with backspace, or tap your own spelling in the suggestion bar, Slate stops correcting that word. Remove a word here to let Slate correct it again.</string>
     <string name="slate_kept_words_empty" translatable="false">No words yet</string>
