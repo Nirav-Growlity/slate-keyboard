@@ -191,13 +191,14 @@ object SettingsExporter {
         "slate_stats", "slate_touch_model"
     )
 
-    private fun reloadSlateStores(context: Context) {
-        org.futo.inputmethod.latin.KeptWords.reload(context)
-        org.futo.inputmethod.latin.SwipeLearning.reload(context)
-        org.futo.inputmethod.keyboard.TouchAdaptation.reload(context)
-        org.futo.inputmethod.latin.SlateProfiles.reload(context)
-        org.futo.inputmethod.latin.SlateEmojiHabits.reload(context)
-        org.futo.inputmethod.latin.SlateStats.reload(context)
+    private fun reloadSlateStore(context: Context, name: String) = when (name) {
+        "slate_kept_words" -> org.futo.inputmethod.latin.KeptWords.reload(context)
+        "slate_swipe_learning" -> org.futo.inputmethod.latin.SwipeLearning.reload(context)
+        "slate_touch_model" -> org.futo.inputmethod.keyboard.TouchAdaptation.reload(context)
+        "slate_profiles" -> org.futo.inputmethod.latin.SlateProfiles.reload(context)
+        "slate_emoji_habits" -> org.futo.inputmethod.latin.SlateEmojiHabits.reload(context)
+        "slate_stats" -> org.futo.inputmethod.latin.SlateStats.reload(context)
+        else -> {}
     }
 
     suspend fun exportSettings(
@@ -340,7 +341,6 @@ object SettingsExporter {
         destructive: Boolean
     ) = ZipInputStream(inputStream).use { zipIn ->
         var entry = zipIn.nextEntry
-        var restoredSlate = false
 
         val clipboardFile = context.clipboardFile
         val transformersDir = ModelPaths.getModelDirectory(context)
@@ -409,12 +409,17 @@ object SettingsExporter {
                 entry.name.startsWith("slate/") && entry.name.endsWith(".json") -> {
                     // Slate: only known files; a backup without them leaves the current ones alone
                     val name = entry.name.removePrefix("slate/").removeSuffix(".json")
-                    if (name in slatePrefsFiles) {
-                        val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-                        readSharedPrefs(editor, zipIn)
-                        @SuppressLint("ApplySharedPref")
-                        editor.commit()
-                        restoredSlate = true
+                    val current = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+                    if (name in slatePrefsFiles && (destructive || current.all.isEmpty())) {
+                        try {
+                            val editor = current.edit()
+                            readSharedPrefs(editor, zipIn)
+                            @SuppressLint("ApplySharedPref")
+                            editor.commit()
+                        } finally {
+                            // Load it into the running keyboard right away, before it saves its old copy
+                            reloadSlateStore(context.applicationContext, name)
+                        }
                     }
                 }
 
@@ -508,7 +513,6 @@ object SettingsExporter {
             entry = zipIn.nextEntry
         }
 
-        if (restoredSlate) reloadSlateStores(context.applicationContext)
         GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
     }
 

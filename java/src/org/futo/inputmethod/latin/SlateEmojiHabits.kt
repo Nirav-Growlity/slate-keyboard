@@ -18,7 +18,7 @@ object SlateEmojiHabits {
 
     private var prefs: SharedPreferences? = null
     // "<profile>\u0002word" -> emoji -> count (Personal has no prefix)
-    private val habits = HashMap<String, LinkedHashMap<String, Int>>()
+    private val habits = LinkedHashMap<String, LinkedHashMap<String, Int>>(64, 0.75f, true) // least recently used first
 
     @JvmStatic
     @Synchronized
@@ -100,8 +100,8 @@ object SlateEmojiHabits {
             if (m.size > 6) m.entries.minByOrNull { it.value }?.let { m.remove(it.key) }
             val edit = p.edit().putString(k, encode(m))
             if (habits.size > MAX_WORDS) {
-                habits.entries.sortedBy { e -> e.value.values.sum() }.take(habits.size - MAX_WORDS).forEach {
-                    habits.remove(it.key); edit.remove(it.key)
+                habits.keys.filter { it != k }.take(habits.size - MAX_WORDS).forEach {
+                    habits.remove(it); edit.remove(it)
                 }
             }
             edit.apply()
@@ -120,8 +120,10 @@ object SlateEmojiHabits {
     @JvmStatic
     fun lookup(word: String?): String? {
         if (word.isNullOrEmpty() || prefs == null) return null
-        val m = synchronized(this) { habits[key(word)] } ?: return null
-        return m.entries.filter { it.value >= MIN_COUNT }.maxByOrNull { it.value }?.key
+        synchronized(this) {
+            val m = habits[key(word)] ?: return null
+            return m.entries.filter { it.value >= MIN_COUNT }.maxByOrNull { it.value }?.key
+        }
     }
 
     @Synchronized

@@ -100,9 +100,14 @@ object SlateShortcuts {
         if (!expandOnSpace || typed.isNullOrEmpty()) return null
         val text = byKey[typed.lowercase()] ?: return null
         if (text.equals(typed, ignoreCase = true)) return null
+        // Follow the typed case only for plain text that starts lowercase (never URLs, emails, "iPhone")
+        val plain = text.isNotEmpty() && text[0].isLowerCase() &&
+            text.none { it == '@' || it == '/' || it == ':' || it.isDigit() } &&
+            text.drop(1).none { it.isUpperCase() }
         return when {
+            !plain -> text
             typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } && typed.any { it.isLetter() } -> text.uppercase()
-            typed[0].isUpperCase() && text.isNotEmpty() -> text.substring(0, 1).uppercase() + text.substring(1)
+            typed[0].isUpperCase() -> text.substring(0, 1).uppercase() + text.substring(1)
             else -> text
         }
     }

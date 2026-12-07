@@ -116,10 +116,27 @@ public final class InputLogic {
     // Slate: the last commit was an autocorrection (or a text shortcut) the undo chip can revert
     private boolean mSlateUndoableCorrection = false;
 
+    // Slate: set while text from a panel (emoji, clipboard, ".com") is committed: no shortcut expansion
+    private boolean mSlateInTextInput = false;
+    // Slate: set while a shortcut expansion is committed: its text is not learned
+    private boolean mSlateSkipLearning = false;
+
+    /** Slate: the shortcut text for the composing word, if [separator] is a typed space or punctuation. */
+    private String slateShortcutFor(final SettingsValues settingsValues, final String typedWord,
+            final String separator) {
+        if (mSlateInTextInput || mWordComposer.isBatchMode() || separator == null
+                || separator.codePointCount(0, separator.length()) != 1) return null;
+        final int cp = separator.codePointAt(0);
+        if (!settingsValues.isWordSeparator(cp) || !Suggest.shouldCodePointAutocorrect(cp)) return null;
+        return org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+    }
+
     /** Slate: the word as typed, while the last word's autocorrection can still be undone. */
     public String slateUndoableTypedWord() {
         if (!mSlateUndoableCorrection || mWordComposer.isComposingWord()
                 || !mLastComposedWord.canRevertCommit()) return null;
+        // Without automatic spaces, undoing would also remove the space that was typed
+        if (Settings.getInstance().getCurrent().mAltSpacesMode == Settings.SPACES_MODE_NONE) return null;
         final String committed = mLastComposedWord.mCommittedWord.toString();
         final String expected = committed + mLastComposedWord.mSeparatorString;
         final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
@@ -386,7 +403,12 @@ public final class InputLogic {
                 getActualCapsMode(settingsValues, keyboardShiftMode));
         mConnection.beginBatchEdit();
         if (mWordComposer.isComposingWord()) {
-            commitCurrentAutoCorrection(settingsValues, rawText);
+            mSlateInTextInput = true;
+            try {
+                commitCurrentAutoCorrection(settingsValues, rawText);
+            } finally {
+                mSlateInTextInput = false;
+            }
         } else {
             resetComposingState(true /* alsoResetLastComposedWord */);
         }
@@ -483,7 +505,7 @@ public final class InputLogic {
         if (org.futo.inputmethod.latin.SlateUndoChip.isChip(suggestionInfo)) {
             inputTransaction.setRequiresUpdateSuggestions();
             final String typed = slateUndoableTypedWord();
-            if (typed != null) {
+            if (typed != null && typed.equals(suggestionInfo.mWord)) {
                 mConnection.beginBatchEdit();
                 revertCommit(inputTransaction, settingsValues);
                 mConnection.endBatchEdit();
@@ -1273,9 +1295,9 @@ public final class InputLogic {
                         : StringUtils.newSingleCodePointString(codePoint);
                 commitCurrentAutoCorrection(settingsValues, separator);
                 inputTransaction.setDidAutoCorrect();
-            } else {
-                commitTyped(settingsValues,
-                        StringUtils.newSingleCodePointString(codePoint));
+            } else if (commitTyped(settingsValues,
+                        StringUtils.newSingleCodePointString(codePoint))) {
+                inputTransaction.setDidAutoCorrect(); // Slate: a text shortcut expanded
             }
         }
 
@@ -2733,25 +2755,30 @@ public final class InputLogic {
      * @param settingsValues the current values of the settings.
      * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
      */
-    public void commitTyped(final SettingsValues settingsValues, final String separatorString) {
-        if (!mWordComposer.isComposingWord()) return;
+    public boolean commitTyped(final SettingsValues settingsValues, final String separatorString) {
+        if (!mWordComposer.isComposingWord()) return false;
         final String typedWord = mWordComposer.getTypedWord();
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             // Slate: text shortcuts expand on space/punctuation even with autocorrect off
-            final String shortcutText = (isBatchMode || LastComposedWord.NOT_A_SEPARATOR.equals(separatorString))
-                    ? null : org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+            final String shortcutText = slateShortcutFor(settingsValues, typedWord, separatorString);
             if (shortcutText != null) {
-                commitChosenWord(settingsValues, shortcutText,
-                        LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separatorString, 0);
+                mSlateSkipLearning = true;
+                try {
+                    commitChosenWord(settingsValues, shortcutText,
+                            LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separatorString, 0);
+                } finally {
+                    mSlateSkipLearning = false;
+                }
                 mSlateUndoableCorrection = true;
                 org.futo.inputmethod.latin.SlateStats.onShortcut(typedWord.length(), shortcutText.length());
-                return;
+                return true;
             }
             commitChosenWord(settingsValues, typedWord,
                     LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
         }
+        return false;
     }
 
     /**
@@ -2782,8 +2809,7 @@ public final class InputLogic {
         final SuggestedWordInfo autoCorrectionOrNull = mWordComposer.getAutoCorrectionOrNull();
         final String typedWord = mWordComposer.getTypedWord();
         // Slate: a text shortcut ("omw") turns into its text; backspace right after undoes it
-        final String shortcutText = (mWordComposer.isBatchMode() || LastComposedWord.NOT_A_SEPARATOR.equals(separator))
-                ? null : org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+        final String shortcutText = slateShortcutFor(settingsValues, typedWord, separator);
         final String stringToCommit = shortcutText != null ? shortcutText
                 : (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
         if (stringToCommit != null) {
@@ -2792,8 +2818,13 @@ public final class InputLogic {
                         + "is empty? Impossible! I must commit suicide.");
             }
             final boolean isBatchMode = mWordComposer.isBatchMode();
-            commitChosenWord(settingsValues, stringToCommit,
-                    LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
+            mSlateSkipLearning = shortcutText != null; // Slate: don't learn shortcut text
+            try {
+                commitChosenWord(settingsValues, stringToCommit,
+                        LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
+            } finally {
+                mSlateSkipLearning = false;
+            }
             mSlateUndoableCorrection = !isBatchMode && !typedWord.equalsIgnoreCase(stringToCommit); // Slate
             if (!typedWord.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
@@ -2877,8 +2908,10 @@ public final class InputLogic {
             startTimeMillis = System.currentTimeMillis();
         }
         // Add the word to the user history dictionary
-        mDictionaryFacilitator.onWordCommitted(chosenWord);
-        performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        if (!mSlateSkipLearning) {
+            mDictionaryFacilitator.onWordCommitted(chosenWord);
+            performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

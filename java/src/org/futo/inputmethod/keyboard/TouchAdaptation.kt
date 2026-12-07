@@ -80,6 +80,7 @@ object TouchAdaptation {
         unsaved = 0
         PRIOR_DY.copyInto(rowDy)
         rowCount.fill(0f); keyDx.fill(0f); keyDy.fill(0f); keyCount.fill(0f)
+        cacheValid = false
         init(context)
     }
 
