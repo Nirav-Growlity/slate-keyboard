@@ -585,7 +585,7 @@ val LongPressMenu = UserSettingsMenu(
         UserSetting(name = R.string.morekey_settings_backspace_swipe_to_delete) {
             val setting = useSharedPrefsInt(
                 key = Settings.PREF_BACKSPACE_MODE,
-                default = Settings.BACKSPACE_MODE_CHARACTERS
+                default = Settings.BACKSPACE_MODE_WORDS // Slate
             )
 
             val deleteModes = mapOf(
@@ -922,13 +922,83 @@ val TypingSettingsMenu = UserSettingsMenu(
             key = Settings.PREF_VIBRATE_ON,
             default = {booleanResource(R.bool.config_default_vibration_enabled)}
         ),
+        // Slate: haptic style, strength, and buttons to feel each haptic (SlateHaptics)
+        UserSetting(
+            name = R.string.slate_haptics_style,
+            visibilityCheck = {
+                LocalSharedPrefsCache.current!!.currSharedPrefs.getBoolean(
+                    Settings.PREF_VIBRATE_ON,
+                    booleanResource(R.bool.config_default_vibration_enabled)
+                )
+            },
+            component = {
+                val context = LocalContext.current
+                val view = androidx.compose.ui.platform.LocalView.current
+                remember { org.futo.inputmethod.latin.SlateHaptics.init(context) }
+                val rich = org.futo.inputmethod.latin.SlateHaptics.supportsRichHaptics()
+                val style = useSharedPrefsInt(org.futo.inputmethod.latin.SlateHaptics.PREF_STYLE, org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP)
+                val styles = if (rich) linkedMapOf(
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP to "Crisp (recommended)",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_MECHANICAL to "Mechanical (tick on release too)",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_SOFT to "Soft",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_SYSTEM to "Phone default",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC to "Classic (fixed length)",
+                ) else linkedMapOf(
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP to "Phone default",
+                    org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC to "Classic (fixed length)",
+                )
+                DropDownPickerSettingItem(
+                    label = stringResource(R.string.slate_haptics_style),
+                    options = styles.keys.toList(),
+                    selection = if (styles.containsKey(style.value)) style.value else org.futo.inputmethod.latin.SlateHaptics.STYLE_CRISP,
+                    onSet = { style.setValue(it) },
+                    getDisplayName = { styles[it] ?: "?" },
+                )
+                if (rich && style.value != org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC
+                        && style.value != org.futo.inputmethod.latin.SlateHaptics.STYLE_SYSTEM) {
+                    SettingSliderSharedPrefsInt(
+                        title = stringResource(R.string.slate_haptics_strength),
+                        key = org.futo.inputmethod.latin.SlateHaptics.PREF_STRENGTH,
+                        default = 100,
+                        range = 40.0f..160.0f,
+                        transform = { it.roundToInt() },
+                        indicator = { "$it%" },
+                        steps = 11
+                    )
+                }
+                if (style.value != org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC) {
+                    val tries = listOf(
+                        "Key" to org.futo.inputmethod.latin.SlateHaptics.Kind.KEY,
+                        "Space" to org.futo.inputmethod.latin.SlateHaptics.Kind.SPACE,
+                        "Delete" to org.futo.inputmethod.latin.SlateHaptics.Kind.DELETE,
+                        "Enter" to org.futo.inputmethod.latin.SlateHaptics.Kind.ENTER,
+                        "Autocorrect" to org.futo.inputmethod.latin.SlateHaptics.Kind.AUTOCORRECT,
+                        "Long press" to org.futo.inputmethod.latin.SlateHaptics.Kind.LONG_PRESS,
+                    )
+                    Text("Tap to feel them", style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                    tries.chunked(3).forEach { row ->
+                        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                            row.forEach { (label, kind) ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { org.futo.inputmethod.latin.SlateHaptics.play(view, kind) },
+                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                    }
+                }
+            }
+        ),
         UserSetting(
             name = R.string.typing_settings_vibration_strength,
             visibilityCheck = {
                 LocalSharedPrefsCache.current!!.currSharedPrefs.getBoolean(
                     Settings.PREF_VIBRATE_ON,
                     booleanResource(R.bool.config_default_vibration_enabled)
-                )
+                ) && LocalSharedPrefsCache.current!!.currSharedPrefs.getInt(
+                    org.futo.inputmethod.latin.SlateHaptics.PREF_STYLE, 0
+                ) == org.futo.inputmethod.latin.SlateHaptics.STYLE_CLASSIC
             },
             component = {
                 val context = LocalContext.current
