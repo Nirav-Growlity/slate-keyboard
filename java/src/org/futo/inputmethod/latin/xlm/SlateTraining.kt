@@ -90,6 +90,12 @@ object SlateTraining {
         }
     }
 
+    // One thread for log writes: keeps them in order and isn't cancelled when the keyboard closes
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    fun inBackground(task: () -> Unit) {
+        writer.execute { try { task() } catch (e: Exception) { Log.w(TAG, "Log write failed", e) } }
+    }
+
     fun trimLog(log: List<HistoryLogForTraining>): List<HistoryLogForTraining> {
         val oldest = System.currentTimeMillis() / 1000 - LOG_MAX_AGE_DAYS * 24 * 3600
         return log.filter { it.timeStamp <= 0 || it.timeStamp >= oldest }.takeLast(LOG_MAX)

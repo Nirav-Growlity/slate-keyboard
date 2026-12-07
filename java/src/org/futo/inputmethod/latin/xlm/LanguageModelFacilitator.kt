@@ -570,11 +570,12 @@ public class LanguageModelFacilitator(
         blockPotentiallyOffensive: Boolean,
         importance: Int
     ) {
-        if(shouldPassThroughToLegacy()) return
+        // Slate: don't depend on the model being loaded or fast enough right now
+        if(!settings.current.mTransformerPredictionEnabled || !isAppAllowed()) return
         if(!trainingEnabled) return
         if(settings.current?.mInputAttributes?.mNoLearning != false) return
 
-        if(dictionaryFacilitator.mostConfidentLocale != languageModel?.locale) return
+        if(dictionaryFacilitator.mostConfidentLocale != dictionaryFacilitator.primaryLocale) return
 
         val wordCtx = ngramContext.fullContext.trim().lines().last()
         var committedNgramCtx = ngramContext.extractPrevWordsContext().replace(NgramContext.BEGINNING_OF_SENTENCE_TAG, " ").trim();
@@ -637,7 +638,7 @@ public class LanguageModelFacilitator(
         timeStampInSeconds: Long,
         eventType: Int
     ) {
-        if(shouldPassThroughToLegacy()) return
+        if(!settings.current.mTransformerPredictionEnabled || !isAppAllowed()) return
         if(!trainingEnabled) return
 
         val wordCtx = ngramContext.fullContext.trim().lines().last()
@@ -665,7 +666,7 @@ public class LanguageModelFacilitator(
     public fun saveHistoryLog() {
         if(!trainingEnabled) {
             historyLog.clear()
-            lifecycleScope.launch(Dispatchers.IO) { SlateTraining.deleteLog(context) }
+            SlateTraining.inBackground { SlateTraining.deleteLog(context) }
             return
         }
         historyLog.removeAll { it.app != null && !AiAppAllowlist.isAllowed(context, it.app) }
@@ -675,7 +676,7 @@ public class LanguageModelFacilitator(
             historyLog.addAll(trimmed)
         }
         val snapshot = historyLog.toList()
-        lifecycleScope.launch(Dispatchers.IO) { SlateTraining.saveLog(context, snapshot) }
+        SlateTraining.inBackground { SlateTraining.saveLog(context, snapshot) }
     }
 
     public fun loadHistoryLog() {

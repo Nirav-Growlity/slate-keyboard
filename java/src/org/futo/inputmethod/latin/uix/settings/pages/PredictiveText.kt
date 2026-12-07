@@ -5,7 +5,10 @@ import android.widget.Toast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
@@ -125,13 +128,14 @@ val PredictiveTextMenu = UserSettingsMenu(
         ),
         userSettingDecorationOnly {
             val context = LocalContext.current
-            val taps = remember { TouchAdaptation.init(context); TouchAdaptation.tapsLearned() }
+            var taps by remember { TouchAdaptation.init(context); mutableIntStateOf(TouchAdaptation.tapsLearned()) }
             NavigationItem(
                 title = stringResource(R.string.slate_learn_touch_reset),
                 subtitle = stringResource(R.string.slate_learn_touch_count, taps),
                 style = NavigationItemStyle.MiscNoArrow,
                 navigate = {
                     TouchAdaptation.reset(context)
+                    taps = TouchAdaptation.tapsLearned()
                     Toast.makeText(context, R.string.slate_learn_touch_reset_done, Toast.LENGTH_SHORT).show()
                 }
             )
