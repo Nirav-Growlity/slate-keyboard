@@ -126,11 +126,42 @@ public final class InputLogic {
     /** Slate: the shortcut text for the composing word, if [separator] is a typed space or punctuation. */
     private String slateShortcutFor(final SettingsValues settingsValues, final String typedWord,
             final String separator) {
-        if (mSlateInTextInput || mWordComposer.isBatchMode() || separator == null
-                || separator.codePointCount(0, separator.length()) != 1) return null;
-        final int cp = separator.codePointAt(0);
-        if (!settingsValues.isWordSeparator(cp) || !Suggest.shouldCodePointAutocorrect(cp)) return null;
+        if (!slateTypedSeparator(settingsValues, separator)) return null;
         return org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+    }
+
+    /** Slate: [separator] is one typed space or punctuation mark (not a swipe, panel or paste). */
+    private boolean slateTypedSeparator(final SettingsValues settingsValues, final String separator) {
+        if (mSlateInTextInput || mWordComposer.isBatchMode() || separator == null
+                || separator.codePointCount(0, separator.length()) != 1) return false;
+        final int cp = separator.codePointAt(0);
+        return settingsValues.isWordSeparator(cp) && Suggest.shouldCodePointAutocorrect(cp);
+    }
+
+    /**
+     * Slate: a few English contractions that autocorrect leaves alone because people type them
+     * without the apostrophe so often that they end up in the personal dictionary. Only words that
+     * are almost never meant as written. Undoing the fix once stops it for that word (kept words).
+     */
+    private String slateApostropheFor(final SettingsValues settingsValues, final String typedWord,
+            final String separator) {
+        if (typedWord == null || typedWord.isEmpty() || !slateTypedSeparator(settingsValues, separator)) return null;
+        if (!"en".equals(getDictionaryFacilitatorLocale().getLanguage())) return null;
+        final String fixed;
+        switch (typedWord.toLowerCase(Locale.ROOT)) {
+            case "ive": fixed = "I've"; break;
+            case "isnt": fixed = "isn't"; break;
+            case "wont": fixed = "won't"; break;
+            default: return null;
+        }
+        if (org.futo.inputmethod.latin.KeptWords.contains(typedWord)) return null;
+        if (typedWord.length() > 1 && typedWord.equals(typedWord.toUpperCase(Locale.ROOT))) {
+            return fixed.toUpperCase(Locale.ROOT);
+        }
+        if (Character.isUpperCase(typedWord.charAt(0))) {
+            return Character.toUpperCase(fixed.charAt(0)) + fixed.substring(1);
+        }
+        return fixed;
     }
 
     /** Slate: the word as typed, while the last word's autocorrection can still be undone. */
@@ -2813,7 +2844,11 @@ public final class InputLogic {
         final String typedWord = mWordComposer.getTypedWord();
         // Slate: a text shortcut ("omw") turns into its text; backspace right after undoes it
         final String shortcutText = slateShortcutFor(settingsValues, typedWord, separator);
+        // Slate: "ive" -> "I've", "isnt" -> "isn't", "wont" -> "won't"
+        final String apostropheText = shortcutText != null ? null
+                : slateApostropheFor(settingsValues, typedWord, separator);
         final String stringToCommit = shortcutText != null ? shortcutText
+                : apostropheText != null ? apostropheText
                 : (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
         if (stringToCommit != null) {
             if (TextUtils.isEmpty(typedWord)) {
