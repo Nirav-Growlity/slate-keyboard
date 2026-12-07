@@ -126,8 +126,17 @@ public final class InputLogic {
     /** Slate: the shortcut text for the composing word, if [separator] is a typed space or punctuation. */
     private String slateShortcutFor(final SettingsValues settingsValues, final String typedWord,
             final String separator) {
-        if (!slateTypedSeparator(settingsValues, separator)) return null;
+        if (!slateTypedSeparator(settingsValues, separator) || !slateWordStandsAlone(typedWord)) return null;
         return org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+    }
+
+    /** Slate: the word starts the text or follows a space/quote/bracket (not "#omw", "@wont", "x/ive"). */
+    private boolean slateWordStandsAlone(final String typedWord) {
+        if (typedWord == null) return false;
+        final CharSequence before = mConnection.getTextBeforeCursor(typedWord.length() + 1, 0);
+        if (before == null || before.length() <= typedWord.length()) return true;
+        final char c = before.charAt(before.length() - typedWord.length() - 1);
+        return Character.isWhitespace(c) || "\"'([{“‘".indexOf(c) >= 0;
     }
 
     /** Slate: [separator] is one typed space or punctuation mark (not a swipe, panel or paste). */
@@ -147,7 +156,8 @@ public final class InputLogic {
             final String separator) {
         if (typedWord == null || typedWord.isEmpty() || !slateTypedSeparator(settingsValues, separator)) return null;
         // Like autocorrect: leave words being edited, and "@wont" / "#ive", alone
-        if (mWordComposer.isResumed() || mWordComposer.isAttachedToNonWord()) return null;
+        if (mWordComposer.isResumed() || mWordComposer.isAttachedToNonWord()
+                || !slateWordStandsAlone(typedWord)) return null;
         if (!"en".equals(getDictionaryFacilitatorLocale().getLanguage())) return null;
         final String fixed;
         switch (typedWord.toLowerCase(Locale.ROOT)) {
