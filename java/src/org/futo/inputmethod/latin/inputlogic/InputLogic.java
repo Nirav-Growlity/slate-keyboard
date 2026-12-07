@@ -2702,6 +2702,14 @@ public final class InputLogic {
         final String typedWord = mWordComposer.getTypedWord();
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
+            // Slate: text shortcuts expand on space/punctuation even with autocorrect off
+            final String shortcutText = (isBatchMode || LastComposedWord.NOT_A_SEPARATOR.equals(separatorString))
+                    ? null : org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+            if (shortcutText != null) {
+                commitChosenWord(settingsValues, shortcutText,
+                        LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separatorString, 0);
+                return;
+            }
             commitChosenWord(settingsValues, typedWord,
                     LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
@@ -2735,8 +2743,11 @@ public final class InputLogic {
 
         final SuggestedWordInfo autoCorrectionOrNull = mWordComposer.getAutoCorrectionOrNull();
         final String typedWord = mWordComposer.getTypedWord();
-        final String stringToCommit = (autoCorrectionOrNull != null)
-                ? autoCorrectionOrNull.mWord : typedWord;
+        // Slate: a text shortcut ("omw") turns into its text; backspace right after undoes it
+        final String shortcutText = (mWordComposer.isBatchMode() || LastComposedWord.NOT_A_SEPARATOR.equals(separator))
+                ? null : org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+        final String stringToCommit = shortcutText != null ? shortcutText
+                : (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
         if (stringToCommit != null) {
             if (TextUtils.isEmpty(typedWord)) {
                 throw new RuntimeException("We have an auto-correction but the typed word "

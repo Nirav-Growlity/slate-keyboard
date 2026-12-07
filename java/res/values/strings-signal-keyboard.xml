@@ -34,4 +34,6 @@
     <string name="slate_kept_words_empty" translatable="false">No words yet</string>
     <string name="slate_kept_words_remove" translatable="false">Let Slate correct %1$s again</string>
     <string name="slate_kept_words_clear" translatable="false">Remove all</string>
+    <string name="slate_shortcuts_title">Text shortcuts</string>
+    <string name="slate_shortcuts_subtitle">Type omw, get \"on my way\"</string>
 </resources>

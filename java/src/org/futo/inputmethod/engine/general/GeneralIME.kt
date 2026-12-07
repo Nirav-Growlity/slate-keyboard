@@ -182,6 +182,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         val locales = settings.mInputAttributes.mLocaleOverride?.let {
             listOf(it)
         } ?: RichInputMethodManager.getInstance().currentSubtypeLocales
+        org.futo.inputmethod.latin.SlateShortcuts.init(context) // Slate: text shortcuts (no-op once loaded)
         // Slate: each app profile has its own learned words (SlateProfiles)
         val account = org.futo.inputmethod.latin.SlateProfiles.onStartInput(
             context, helper.getCurrentEditorInfo()?.packageName
