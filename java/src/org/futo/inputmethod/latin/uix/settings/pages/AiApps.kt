@@ -37,9 +37,9 @@ object AiAppAllowlist {
     }
 }
 
-private data class AppEntry(val label: String, val packageName: String)
+internal data class AppEntry(val label: String, val packageName: String)
 
-private fun launcherApps(context: Context): List<AppEntry> {
+internal fun launcherApps(context: Context): List<AppEntry> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)

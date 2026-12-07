@@ -93,6 +93,46 @@ public class PersonalizationHelper {
         }
     }
 
+    /**
+     * Slate: forgets the user history of one app profile (files named
+     * UserHistoryDictionary.<locale>.<account>...), leaving the other profiles alone.
+     */
+    public static void removeUserHistoryDictionaries(final Context context, final String account) {
+        if (account == null || account.isEmpty()) return;
+        final String suffix = "." + account;
+        synchronized (sLangUserHistoryDictCache) {
+            final java.util.Iterator<ConcurrentHashMap.Entry<String, SoftReference<UserHistoryDictionary>>> it =
+                    sLangUserHistoryDictCache.entrySet().iterator();
+            while (it.hasNext()) {
+                final ConcurrentHashMap.Entry<String, SoftReference<UserHistoryDictionary>> entry = it.next();
+                if (!entry.getKey().endsWith(suffix)) continue;
+                final UserHistoryDictionary dict = entry.getValue() == null ? null : entry.getValue().get();
+                if (dict != null) {
+                    dict.clear();
+                } else {
+                    it.remove();
+                }
+            }
+            final File filesDir = context.getFilesDir();
+            if (filesDir == null) return;
+            final File[] files = filesDir.listFiles();
+            if (files == null) return;
+            final String prefix = UserHistoryDictionary.NAME + ".";
+            for (final File f : files) {
+                final String name = f.getName();
+                if (!name.startsWith(prefix)) continue;
+                // <NAME>.<locale>.<account>[.dict]
+                final String rest = name.substring(prefix.length());
+                final int dot = rest.indexOf('.');
+                if (dot < 0) continue;
+                final String afterLocale = rest.substring(dot);
+                if (afterLocale.equals(suffix) || afterLocale.startsWith(suffix + ".")) {
+                    FileUtils.deleteRecursively(f);
+                }
+            }
+        }
+    }
+
     private static class DictFilter implements FilenameFilter {
         private final String mName;
 

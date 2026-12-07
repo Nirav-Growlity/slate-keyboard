@@ -182,9 +182,12 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         val locales = settings.mInputAttributes.mLocaleOverride?.let {
             listOf(it)
         } ?: RichInputMethodManager.getInstance().currentSubtypeLocales
+        // Slate: each app profile has its own learned words (SlateProfiles)
+        val account = org.futo.inputmethod.latin.SlateProfiles.onStartInput(
+            context, settings.mInputAttributes.mTargetApplicationPackageName)
         if ((!force)
             && dictionaryFacilitator.isForLocales(locales)
-            && dictionaryFacilitator.isForAccount(settings.mAccount)
+            && dictionaryFacilitator.isForAccount(account)
         ) {
             return
         }
@@ -194,7 +197,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             locales, settings.mUseContactsDict,
             settings.mUsePersonalizedDicts,
             reloadAllDicts,
-            settings.mAccount, "",  /* dictNamePrefix */
+            account, "",  /* dictNamePrefix */
             availabilityListener /* DictionaryInitializationListener */
         )
 

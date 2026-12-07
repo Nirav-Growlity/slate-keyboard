@@ -48,6 +48,15 @@ val PredictiveTextMenu = UserSettingsMenu(
         //    setting = USE_TRANSFORMER_FINETUNING
         //).copy(visibilityCheck = visibilityCheckLMEnabled),
 
+        // Slate: each group of apps learns its own words
+        userSettingNavigationItem(
+            title = R.string.slate_profiles_title,
+            subtitle = R.string.slate_profiles_subtitle,
+            style = NavigationItemStyle.HomePrimary,
+            navigateTo = SLATE_PROFILES_NAV_PATH,
+            icon = R.drawable.cpu
+        ),
+
         // Signal Keyboard: choose which apps may use the language model
         userSettingNavigationItem(
             title = R.string.signal_keyboard_ai_apps_title,

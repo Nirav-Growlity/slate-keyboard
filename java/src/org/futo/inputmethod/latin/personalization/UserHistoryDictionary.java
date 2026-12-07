@@ -57,7 +57,8 @@ public class UserHistoryDictionary extends ExpandableBinaryDictionary {
     @UsedForTesting
     static String getUserHistoryDictName(final String name, final Locale locale,
             @Nullable final File dictFile, @Nullable final String account) {
-        if (!ProductionFlags.ENABLE_PER_ACCOUNT_USER_HISTORY_DICTIONARY) {
+        // Slate: the account is the app profile (SlateProfiles); none = the original file
+        if (account == null) {
             return getDictName(name, locale, dictFile);
         }
         return getUserHistoryDictNamePerAccount(name, locale, dictFile, account);

@@ -53,7 +53,7 @@ object SwipeLearning {
 
     private class Pending(
         val raw: List<String>, val shown: List<String>, val prev: String,
-        val trace: (() -> String)?, val time: Long
+        val trace: (() -> String)?, val time: Long, val scope: String
     ) { var deleted = false }
 
     @Volatile private var pending: Pending? = null
@@ -88,11 +88,15 @@ object SwipeLearning {
 
     private fun count(key: String) = pairs[key] ?: 0
 
+    /** Keys of other app profiles start with "<profile>\u0002" (Personal has no prefix). */
+    private fun scope(): String =
+        SlateProfiles.currentId.let { if (it == SlateProfiles.PERSONAL) "" else "$it\u0002" }
+
     /** How strongly the user prefers b over a (after prev, falling back to everywhere). */
-    private fun net(prev: String, a: String, b: String): Int {
-        val ctx = count("$prev\u0001$a\t$b") - count("$prev\u0001$b\t$a")
+    private fun net(scope: String, prev: String, a: String, b: String): Int {
+        val ctx = count("$scope$prev\u0001$a\t$b") - count("$scope$prev\u0001$b\t$a")
         if (ctx != 0) return ctx
-        return count("$a\t$b") - count("$b\t$a")
+        return count("$scope$a\t$b") - count("$scope$b\t$a")
     }
 
     /**
@@ -107,9 +111,10 @@ object SwipeLearning {
         val top = norm(words[0])
         var best = -1
         var bestNet = 0
+        val scope = scope()
         synchronized(this) {
             for (i in 1 until words.size) {
-                val n = net(prev, top, norm(words[i]))
+                val n = net(scope, prev, top, norm(words[i]))
                 if (n > bestNet) { bestNet = n; best = i }
             }
         }
@@ -123,7 +128,7 @@ object SwipeLearning {
         if (!enabled || raw.isEmpty() || noLearningHere()) { pending = null; return }
         val old = pending
         deletedPrev = if (old != null && old.deleted) old else null
-        pending = Pending(raw.map(::norm), shown.map(::norm), norm(prevWord ?: ""), trace, System.currentTimeMillis())
+        pending = Pending(raw.map(::norm), shown.map(::norm), norm(prevWord ?: ""), trace, System.currentTimeMillis(), scope())
     }
 
     /** Backspace removed the word that a swipe just produced. */
@@ -168,12 +173,13 @@ object SwipeLearning {
             if (window.length > WINDOW) window.delete(0, window.length - WINDOW)
             total++
             if (finalWord in p.raw) {
+                val s = p.scope
                 if (finalWord != shownTop) {
-                    bump("$shownTop\t$finalWord")                       // rejected what was shown
-                    if (p.prev.isNotEmpty()) bump("${p.prev}\u0001$shownTop\t$finalWord")
+                    bump("$s$shownTop\t$finalWord")                     // rejected what was shown
+                    if (p.prev.isNotEmpty()) bump("$s${p.prev}\u0001$shownTop\t$finalWord")
                 } else if (shownTop != rawTop) {
-                    bump("$rawTop\t$finalWord")                         // kept what learning chose
-                    if (p.prev.isNotEmpty()) bump("${p.prev}\u0001$rawTop\t$finalWord")
+                    bump("$s$rawTop\t$finalWord")                       // kept what learning chose
+                    if (p.prev.isNotEmpty()) bump("$s${p.prev}\u0001$rawTop\t$finalWord")
                 }
             }
             unsaved++
@@ -236,6 +242,16 @@ object SwipeLearning {
                 total = total
             )
         }
+    }
+
+    /** Forgets the corrections learned in one app profile (not Personal). */
+    @JvmStatic
+    fun forgetProfile(context: Context, profileId: String) {
+        if (profileId == SlateProfiles.PERSONAL) return
+        init(context)
+        val prefix = "$profileId\u0002"
+        synchronized(this) { pairs.keys.removeAll { it.startsWith(prefix) } }
+        save()
     }
 
     @JvmStatic
