@@ -24,6 +24,15 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Slate: on-device learning (SlateTraining.kt). Trains the personal language model while
+             the phone is charging and idle, in its own process so a training crash can't take the
+             keyboard down. -->
+        <service
+            android:name="org.futo.inputmethod.latin.xlm.SlateTrainingJobService"
+            android:process=":train"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Hands the downloaded update APK to Android's installer (the same screen Chrome uses),
              and GIFs/stickers picked in the GIF & sticker panel to the app being typed in (cache/media/) -->
         <provider

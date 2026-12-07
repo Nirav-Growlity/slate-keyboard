@@ -30,7 +30,7 @@ data class ComposeInfo(
 
 class LanguageModel(
     val applicationContext: Context,
-    val lifecycleScope: LifecycleCoroutineScope,
+    val lifecycleScope: LifecycleCoroutineScope?, // Slate: null when used for evaluation (training job)
     val modelInfoLoader: ModelInfoLoader,
     val locale: Locale
 ) {
@@ -351,6 +351,36 @@ class LanguageModel(
     }
 
     suspend fun closeInternalLocked() = withContext(LanguageModelScope) {
+        if (mNativeState != 0L) {
+            closeNative(mNativeState)
+            mNativeState = 0
+        }
+    }
+
+    // ---- Slate: synchronous next-word predictions, for checking a newly trained model in the
+    // training job (no keyboard, no proximity info: only an empty partial word is ever passed) ----
+
+    fun evalOpen(): Boolean {
+        JniUtils.loadNativeLibrary()
+        if (mNativeState == 0L) mNativeState = openNative(modelInfoLoader.path.absolutePath)
+        return mNativeState != 0L
+    }
+
+    /** The model's top [n] next words after [context] (words before the cursor). */
+    fun evalPredictNext(context: String, n: Int): List<String> {
+        if (mNativeState == 0L) return emptyList()
+        val maxResults = 128
+        val outProbabilities = FloatArray(maxResults)
+        val outStrings = arrayOfNulls<String>(maxResults)
+        getSuggestionsNative(
+            mNativeState, 0L, context.trim().split(' ').filter { it.isNotEmpty() }.takeLast(12).joinToString(" ").takeLast(70), "", 0,
+            IntArray(0), IntArray(0), 4.0f, arrayOf(), outStrings, outProbabilities
+        )
+        return (0 until maxResults - 1).mapNotNull { i -> outStrings[i]?.trim()?.takeIf { it.isNotEmpty() } }
+            .distinct().take(n)
+    }
+
+    fun evalClose() {
         if (mNativeState != 0L) {
             closeNative(mNativeState)
             mNativeState = 0

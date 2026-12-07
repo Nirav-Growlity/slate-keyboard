@@ -20,7 +20,9 @@ data class HistoryLogForTraining(
 
     val locale: String,
 
-    val timeStamp: Long
+    val timeStamp: Long,
+
+    val app: String? = null, // Slate: package the word was typed in (purged when the app leaves the AI allowlist)
 )
 
 fun saveHistoryLogBackup(context: Context, log: List<HistoryLogForTraining>) {

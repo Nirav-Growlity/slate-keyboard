@@ -54,6 +54,15 @@ val PredictiveTextMenu = UserSettingsMenu(
             icon = R.drawable.cpu
         ).copy(visibilityCheck = visibilityCheckLMEnabled),
 
+        // Slate: on-device learning (SlateTraining)
+        userSettingNavigationItem(
+            title = R.string.slate_learning_title,
+            subtitle = R.string.slate_learning_subtitle,
+            style = NavigationItemStyle.HomeSecondary,
+            navigateTo = SLATE_LEARNING_NAV_PATH,
+            icon = R.drawable.cpu
+        ).copy(visibilityCheck = visibilityCheckLMEnabled),
+
         userSettingNavigationItem(
             title = R.string.prediction_settings_transformer_models,
             style = NavigationItemStyle.HomeTertiary,

@@ -6,6 +6,9 @@
     <string name="action_gif_sticker_title" translatable="false">GIFs &amp; stickers</string>
     <string name="gif_sticker_settings_title" translatable="false">GIFs &amp; stickers</string>
     <string name="gif_sticker_settings_subtitle" translatable="false">KLIPY API key, content filter</string>
+    <!-- Slate: on-device learning -->
+    <string name="slate_learning_title" translatable="false">Learning from your typing</string>
+    <string name="slate_learning_subtitle" translatable="false">Your model trains on what you type while the phone charges</string>
     <!-- Slate: typing accuracy -->
     <string name="slate_learn_touch_title" translatable="false">Learn where I tap</string>
     <string name="slate_learn_touch_subtitle" translatable="false">Learns where your fingers actually land on each key and moves the key targets to match, so fewer letters go to the key next door</string>

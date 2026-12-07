@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.lifecycle.LifecycleCoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,6 +33,7 @@ import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.USE_TRANSFORMER_FINETUNING
+import org.futo.inputmethod.latin.uix.getSettingFlow
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.utils.SuggestionResults
 import kotlin.math.ceil
@@ -187,6 +189,9 @@ public class LanguageModelFacilitator(
             val model = options[locale.language]
             if (model != null) {
                 languageModel = LanguageModel(context, lifecycleScope, model, locale)
+                // Slate: remember the file (reload when training replaces it) and tell the training job
+                loadedModelStamp = modelStamp(model.path)
+                SlateTraining.writeTarget(context, locale.language, model.path)
             } else {
                 if(BuildConfig.DEBUG) Log.d(TAG, "no model for ${locale.language}")
                 skipLanguage = locale.language
@@ -414,7 +419,10 @@ public class LanguageModelFacilitator(
         userDictionary.unregister()
     }
 
-    private var trainingEnabled = false
+    // Slate: on-device learning (SlateTraining). On by default; only logs in allowlisted apps.
+    @Volatile private var trainingEnabled = false
+    private var loadedModelStamp: String? = null
+    private fun modelStamp(file: File) = "${file.length()}|${file.lastModified()}"
 
     public fun launchProcessor() = lifecycleScope.launch {
         if(BuildConfig.DEBUG) Log.d(TAG, "Starting processor")
@@ -425,8 +433,23 @@ public class LanguageModelFacilitator(
                         if(BuildConfig.DEBUG) Log.d(TAG, "ResetModel event received, destroying model")
                         destroyModel()
                     }else if(it == LanguageModelFacilitatorRequest.ClearTrainingLog) {
-                        historyLog.clear()
-                        saveHistoryLog()
+                        withContext(Dispatchers.Main) { historyLog.clear() }
+                        SlateTraining.deleteLog(context)
+                    }
+                }
+            }
+        }
+
+        launch {
+            withContext(Dispatchers.Default) {
+                context.getSettingFlow(USE_TRANSFORMER_FINETUNING).collect { enabled ->
+                    trainingEnabled = enabled
+                    if (enabled) {
+                        SlateTraining.schedule(context)
+                    } else {
+                        SlateTraining.cancel(context)
+                        withContext(Dispatchers.Main) { historyLog.clear() }
+                        SlateTraining.deleteLog(context)
                     }
                 }
             }
@@ -580,25 +603,27 @@ public class LanguageModelFacilitator(
             // Correcting (ctx) misspelled -> word
             HistoryLogForTraining(
                 key,
-                ctxBeforeMisspelledWord,
+                "", // Slate: the longer text before the word is not used for training, so not stored
                 committedNgramCtx,
                 misspelledWord.trim(),
                 word,
                 importance,
                 dictionaryFacilitator.primaryLocale.language,
-                timeStampInSeconds
+                timeStampInSeconds,
+                settings.current.mInputAttributes.mTargetApplicationPackageName
             )
         } else {
             // Predicted (ctx) -> word
             HistoryLogForTraining(
                 key,
-                ctxBeforeMisspelledWord,
+                "", // Slate: the longer text before the word is not used for training, so not stored
                 committedNgramCtx,
                 null,
                 word,
                 importance,
                 dictionaryFacilitator.primaryLocale.language,
-                timeStampInSeconds
+                timeStampInSeconds,
+                settings.current.mInputAttributes.mTargetApplicationPackageName
             )
         }
 
@@ -635,17 +660,45 @@ public class LanguageModelFacilitator(
         }
     }
 
+    // Slate: the log is saved to private files (SlateTraining), off the main thread, trimmed, and
+    // without words from apps that have since been taken off the AI allowlist.
     public fun saveHistoryLog() {
-        if(!context.getSetting(USE_TRANSFORMER_FINETUNING)) historyLog.clear()
-        saveHistoryLogBackup(context, historyLog)
+        if(!trainingEnabled) {
+            historyLog.clear()
+            lifecycleScope.launch(Dispatchers.IO) { SlateTraining.deleteLog(context) }
+            return
+        }
+        historyLog.removeAll { it.app != null && !AiAppAllowlist.isAllowed(context, it.app) }
+        val trimmed = SlateTraining.trimLog(historyLog)
+        if (trimmed.size != historyLog.size) {
+            historyLog.clear()
+            historyLog.addAll(trimmed)
+        }
+        val snapshot = historyLog.toList()
+        lifecycleScope.launch(Dispatchers.IO) { SlateTraining.saveLog(context, snapshot) }
     }
 
     public fun loadHistoryLog() {
-        assert(historyLog.isEmpty())
-        loadHistoryLogBackup(context, historyLog)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val loaded = SlateTraining.loadLog(context)
+            File(context.cacheDir, "historyLog.json").delete() // the old FUTO location
+            withContext(Dispatchers.Main) {
+                // Keep anything typed while loading
+                val typed = historyLog.toList()
+                historyLog.clear()
+                historyLog.addAll(loaded)
+                historyLog.addAll(typed)
+            }
+        }
     }
 
     public fun onStartInput() {
+        // Slate: if on-device training replaced the model file, load the new one
+        val lm = languageModel
+        if (lm != null && loadedModelStamp != null && modelStamp(lm.modelInfoLoader.path) != loadedModelStamp) {
+            loadedModelStamp = null
+            lifecycleScope.launch(Dispatchers.Default) { destroyModel() }
+        }
         transformerDisabled = false
         numConsecutiveTimeouts = 0
         // Signal Keyboard: start the unload timer on every new text field; typing in an
