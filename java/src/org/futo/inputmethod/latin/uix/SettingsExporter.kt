@@ -185,6 +185,22 @@ object SettingsExporter {
     private const val clipboardFileName = ClipboardFileName
     private const val personalDictFileName = "userdictionary.json"
 
+    // Slate: its own learning lives in these files (the swipe log and AI training log are left out)
+    private val slatePrefsFiles = listOf(
+        "slate_kept_words", "slate_swipe_learning", "slate_profiles", "slate_emoji_habits",
+        "slate_stats", "slate_touch_model"
+    )
+
+    private fun reloadSlateStore(context: Context, name: String) = when (name) {
+        "slate_kept_words" -> org.futo.inputmethod.latin.KeptWords.reload(context)
+        "slate_swipe_learning" -> org.futo.inputmethod.latin.SwipeLearning.reload(context)
+        "slate_touch_model" -> org.futo.inputmethod.keyboard.TouchAdaptation.reload(context)
+        "slate_profiles" -> org.futo.inputmethod.latin.SlateProfiles.reload(context)
+        "slate_emoji_habits" -> org.futo.inputmethod.latin.SlateEmojiHabits.reload(context)
+        "slate_stats" -> org.futo.inputmethod.latin.SlateStats.reload(context)
+        else -> {}
+    }
+
     suspend fun exportSettings(
         context: Context,
         outputStream: OutputStream,
@@ -220,6 +236,14 @@ object SettingsExporter {
         getDefaultSharedPreferences(context).let { sharedPrefs ->
             zipOut.putNextEntry(ZipEntry(sharedPreferencesFileName))
             writeSharedPrefs(sharedPrefs, zipOut)
+            zipOut.closeEntry()
+        }
+
+        // Slate: learned words kept as typed, swipe corrections, app profiles, emoji habits, stats
+        org.futo.inputmethod.latin.SlateStats.flush()
+        slatePrefsFiles.forEach { name ->
+            zipOut.putNextEntry(ZipEntry("slate/$name.json"))
+            writeSharedPrefs(context.getSharedPreferences(name, Context.MODE_PRIVATE), zipOut)
             zipOut.closeEntry()
         }
 
@@ -380,6 +404,23 @@ object SettingsExporter {
 
                 entry.name == personalDictFileName -> {
                     readPersonalDict(context, zipIn, destructive)
+                }
+
+                entry.name.startsWith("slate/") && entry.name.endsWith(".json") -> {
+                    // Slate: only known files; a backup without them leaves the current ones alone
+                    val name = entry.name.removePrefix("slate/").removeSuffix(".json")
+                    val current = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+                    if (name in slatePrefsFiles && (destructive || current.all.isEmpty())) {
+                        try {
+                            val editor = current.edit()
+                            readSharedPrefs(editor, zipIn)
+                            @SuppressLint("ApplySharedPref")
+                            editor.commit()
+                        } finally {
+                            // Load it into the running keyboard right away, before it saves its old copy
+                            reloadSlateStore(context.applicationContext, name)
+                        }
+                    }
                 }
 
                 entry.name == clipboardFileName -> {

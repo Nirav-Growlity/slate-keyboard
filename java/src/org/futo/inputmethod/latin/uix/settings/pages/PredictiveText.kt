@@ -102,6 +102,14 @@ val PredictiveTextMenu = UserSettingsMenu(
             }
         ),
 
+        userSettingNavigationItem( // Slate
+            title = R.string.slate_shortcuts_title,
+            subtitle = R.string.slate_shortcuts_subtitle,
+            style = NavigationItemStyle.HomeSecondary,
+            icon = R.drawable.edit_text,
+            navigateTo = SLATE_SHORTCUTS_NAV_PATH
+        ),
+
         userSettingNavigationItem(
             title = R.string.prediction_settings_word_blacklist,
             style = NavigationItemStyle.HomeSecondary,

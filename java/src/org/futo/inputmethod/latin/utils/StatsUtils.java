@@ -66,6 +66,12 @@ public final class StatsUtils {
             final SuggestedWords suggestedWords,
             final SuggestedWords.SuggestedWordInfo suggestionInfo,
             final DictionaryFacilitator dictionaryFacilitator) {
+        // Slate: typing stats (letters saved = picked word minus what was typed of it)
+        if (suggestionInfo.getWord() != null && suggestionInfo.getWord().length() > 1
+                && !suggestionInfo.isKindOf(SuggestedWords.SuggestedWordInfo.KIND_EMOJI_SUGGESTION)) {
+            final SuggestedWords.SuggestedWordInfo typed = suggestedWords == null ? null : suggestedWords.mTypedWordInfo;
+            org.futo.inputmethod.latin.SlateStats.onPicked(suggestionInfo.getWord(), typed == null || typed.getWord() == null ? 0 : typed.getWord().length());
+        }
         if(swearCounter != Integer.MIN_VALUE
                 && suggestionInfo.isKindOf(SuggestedWords.SuggestedWordInfo.KIND_TYPED)
                 && BadWordsKt.shouldBlockWord(getBadWordMode(), suggestionInfo.getWord())
@@ -87,6 +93,7 @@ public final class StatsUtils {
     }
 
     public static void onRevertAutoCorrect(final Context context, final String typedWord) {
+        org.futo.inputmethod.latin.SlateStats.onUndone(); // Slate
     }
 
     public static void onRevertDoubleSpacePeriod() {
@@ -96,6 +103,7 @@ public final class StatsUtils {
     }
 
     public static void onFinishInputView() {
+        org.futo.inputmethod.latin.SlateStats.flush(); // Slate
     }
 
     public static void onCreateInputView() {
@@ -107,16 +115,20 @@ public final class StatsUtils {
     public static void onAutoCorrection(final String typedWord, final String autoCorrectionWord,
             final boolean isBatchInput, final DictionaryFacilitator dictionaryFacilitator,
             final String prevWordsContext) {
+        org.futo.inputmethod.latin.SlateStats.onAutocorrected(isBatchInput); // Slate
     }
 
     public static void onWordCommitUserTyped(final String commitWord, final boolean isBatchMode) {
+        org.futo.inputmethod.latin.SlateStats.onWordTyped(commitWord, isBatchMode); // Slate
     }
 
     public static void onWordCommitAutoCorrect(final String commitWord, final boolean isBatchMode) {
+        org.futo.inputmethod.latin.SlateStats.onWordTyped(commitWord, isBatchMode); // Slate
     }
 
     public static void onWordCommitSuggestionPickedManually(
             final String commitWord, final boolean isBatchMode) {
+        org.futo.inputmethod.latin.SlateStats.onWordTyped(commitWord, isBatchMode); // Slate
     }
 
     public static void onDoubleSpacePeriod() {

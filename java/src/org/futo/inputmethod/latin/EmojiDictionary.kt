@@ -25,7 +25,15 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
         if(DataStoreHelper.getSetting(SHOW_EMOJI_SUGGESTIONS) == false) return arrayListOf()
 
         var emoji: String? = null
-        if(!typedWord.isEmpty()) {
+        // Slate: the emoji this person usually puts after the word comes first
+        val habit = SlateEmojiHabits.lookup(when {
+            typedWord.isNotEmpty() -> typedWord
+            (ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false -> ngramContext?.getNthPrevWord(1)?.toString()
+            else -> null
+        })
+        if(habit != null) {
+            emoji = habit
+        } else if(!typedWord.isEmpty()) {
             if(isWordValidForShortcut((typedWord)))
                 emoji = PersistentEmojiState.getShortcut(mLocale, typedWord.lowercase(mLocale))
         } else if((ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false) {
@@ -36,7 +44,7 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
             }
         }
 
-        if(emoji != null) {
+        if(emoji != null && habit == null) {
             emoji = PersistentEmojiState.transformEmojiToLastSkinTone(emoji)
         }
 

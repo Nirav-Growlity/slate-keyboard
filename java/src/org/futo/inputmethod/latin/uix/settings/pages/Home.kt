@@ -102,6 +102,23 @@ val HomeScreenLite = UserSettingsMenu(
             icon = R.drawable.text_prediction
         ),
 
+        // Slate: text shortcuts get their own page
+        userSettingNavigationItem(
+            title = R.string.slate_shortcuts_title,
+            subtitle = R.string.slate_shortcuts_subtitle,
+            style = NavigationItemStyle.HomeSecondary,
+            navigateTo = SLATE_SHORTCUTS_NAV_PATH,
+            icon = R.drawable.edit_text
+        ),
+
+        userSettingNavigationItem( // Slate
+            title = R.string.slate_stats_title,
+            subtitle = R.string.slate_stats_subtitle,
+            style = NavigationItemStyle.HomeTertiary,
+            navigateTo = SLATE_STATS_NAV_PATH,
+            icon = R.drawable.activity
+        ),
+
         UserSetting(
             name = R.string.voice_input_settings_title
         ) {

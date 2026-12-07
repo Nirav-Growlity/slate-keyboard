@@ -190,6 +190,8 @@ fun SettingsNavigator(
             page(org.futo.inputmethod.latin.uix.settings.pages.SLATE_LEARNING_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.SlateLearningScreen(navController) } // Slate
             page(org.futo.inputmethod.latin.uix.settings.pages.KEPT_WORDS_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.KeptWordsScreen(navController) } // Slate
             page("aiApps") { org.futo.inputmethod.latin.uix.settings.pages.AiAppsScreen(navController) }
+            page(org.futo.inputmethod.latin.uix.settings.pages.SLATE_STATS_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.TypingStatsScreen(navController) } // Slate
+            page(org.futo.inputmethod.latin.uix.settings.pages.SLATE_SHORTCUTS_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.TextShortcutsScreen(navController) } // Slate
             page(org.futo.inputmethod.latin.uix.settings.pages.SLATE_PROFILES_NAV_PATH) { org.futo.inputmethod.latin.uix.settings.pages.AppProfilesScreen(navController) } // Slate
             page(org.futo.inputmethod.latin.uix.settings.pages.SLATE_PROFILE_NAV_PATH + "/{id}") { entry -> org.futo.inputmethod.latin.uix.settings.pages.AppProfileScreen(navController, entry.arguments?.getString("id") ?: "") } // Slate
             page(org.futo.inputmethod.latin.uix.actions.gif.GifStickerSettings.NAV_PATH) { org.futo.inputmethod.latin.uix.actions.gif.GifStickerSettingsScreen(navController) }
