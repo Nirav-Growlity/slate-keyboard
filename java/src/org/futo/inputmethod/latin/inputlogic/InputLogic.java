@@ -146,6 +146,8 @@ public final class InputLogic {
     private String slateApostropheFor(final SettingsValues settingsValues, final String typedWord,
             final String separator) {
         if (typedWord == null || typedWord.isEmpty() || !slateTypedSeparator(settingsValues, separator)) return null;
+        // Like autocorrect: leave words being edited, and "@wont" / "#ive", alone
+        if (mWordComposer.isResumed() || mWordComposer.isAttachedToNonWord()) return null;
         if (!"en".equals(getDictionaryFacilitatorLocale().getLanguage())) return null;
         final String fixed;
         switch (typedWord.toLowerCase(Locale.ROOT)) {
