@@ -89,6 +89,9 @@ object SlateProfiles {
     /** Called when typing starts in an app; returns the history account to use. */
     @JvmStatic
     fun onStartInput(context: Context, packageName: String?): String? {
+        // The keyboard's own fields (emoji search, clipboard search...) and unknown fields keep the
+        // app's profile: switching would close and reopen the learned-words file for nothing
+        if (packageName.isNullOrEmpty() || packageName == context.packageName) return accountFor(currentId)
         val id = profileFor(context, packageName)
         currentId = id
         return accountFor(id)

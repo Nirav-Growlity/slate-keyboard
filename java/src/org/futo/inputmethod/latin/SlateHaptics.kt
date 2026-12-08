@@ -3,6 +3,9 @@ package org.futo.inputmethod.latin
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -125,15 +128,23 @@ object SlateHaptics {
         if (style == STYLE_SYSTEM || !hasPrimitives) { system(view, kind); return }
         val v = vibrator ?: return
         val effect = synchronized(cache) { cache.getOrPut(kind) { build(kind) } }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                v.vibrate(effect, touchAttributes())
-            } else {
-                v.vibrate(effect)
+        // The call into the vibrator service waits for an answer; never make a key press wait on it
+        handler.post {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    v.vibrate(effect, touchAttributes())
+                } else {
+                    v.vibrate(effect)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "vibrate failed", e)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "vibrate failed", e)
         }
+    }
+
+    // One high-priority thread plays all haptics, in order, off the keyboard's main thread
+    private val handler: Handler by lazy {
+        Handler(HandlerThread("SlateHaptics", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }.looper)
     }
 
     private fun touchAttributes(): VibrationAttributes {

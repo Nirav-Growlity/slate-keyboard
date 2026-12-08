@@ -126,8 +126,10 @@ public final class InputLogic {
     /** Slate: the shortcut text for the composing word, if [separator] is a typed space or punctuation. */
     private String slateShortcutFor(final SettingsValues settingsValues, final String typedWord,
             final String separator) {
-        if (!slateTypedSeparator(settingsValues, separator) || !slateWordStandsAlone(typedWord)) return null;
-        return org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+        if (!slateTypedSeparator(settingsValues, separator)) return null;
+        final String text = org.futo.inputmethod.latin.SlateShortcuts.expand(typedWord);
+        // Only look at the text before the word when it is a shortcut (most words aren't)
+        return (text != null && slateWordStandsAlone(typedWord)) ? text : null;
     }
 
     /** Slate: the word starts the text or follows a space/quote/bracket (not "#omw", "@wont", "x/ive"). */
@@ -154,11 +156,7 @@ public final class InputLogic {
      */
     private String slateApostropheFor(final SettingsValues settingsValues, final String typedWord,
             final String separator) {
-        if (typedWord == null || typedWord.isEmpty() || !slateTypedSeparator(settingsValues, separator)) return null;
-        // Like autocorrect: leave words being edited, and "@wont" / "#ive", alone
-        if (mWordComposer.isResumed() || mWordComposer.isAttachedToNonWord()
-                || !slateWordStandsAlone(typedWord)) return null;
-        if (!"en".equals(getDictionaryFacilitatorLocale().getLanguage())) return null;
+        if (typedWord == null || typedWord.length() < 3 || typedWord.length() > 4) return null;
         final String fixed;
         switch (typedWord.toLowerCase(Locale.ROOT)) {
             case "ive": fixed = "I've"; break;
@@ -166,6 +164,11 @@ public final class InputLogic {
             case "wont": fixed = "won't"; break;
             default: return null;
         }
+        if (!slateTypedSeparator(settingsValues, separator)) return null;
+        // Like autocorrect: leave words being edited, and "@wont" / "#ive", alone
+        if (mWordComposer.isResumed() || mWordComposer.isAttachedToNonWord()
+                || !slateWordStandsAlone(typedWord)) return null;
+        if (!"en".equals(getDictionaryFacilitatorLocale().getLanguage())) return null;
         if (org.futo.inputmethod.latin.KeptWords.contains(typedWord)) return null;
         if (typedWord.length() > 1 && typedWord.equals(typedWord.toUpperCase(Locale.ROOT))) {
             return fixed.toUpperCase(Locale.ROOT);
