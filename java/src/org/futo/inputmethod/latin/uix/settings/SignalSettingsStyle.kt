@@ -25,6 +25,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -81,6 +82,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -525,26 +527,32 @@ fun SlateButton(
     }
     val height = if (coral) 58.dp else 52.dp
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // Disabled: an outlined pill with muted text in the button's own color. Fading the fill
+    // instead mixes it with whatever is behind (ink over butter turned olive).
+    val disabledTint = if (secondary) c.text else fill
+    val fgNow = if (enabled) fg else disabledTint.copy(alpha = 0.5f)
     Row(
         modifier
-            .alpha(if (enabled) 1f else 0.45f)
             .posterPress(source)
             .heightIn(min = height)
             .clip(RoundedCornerShape(50))
-            .background(fill)
+            .then(
+                if (enabled) Modifier.background(fill)
+                else Modifier.border(1.5.dp, disabledTint.copy(alpha = 0.35f), RoundedCornerShape(50))
+            )
             .clickable(source, androidx.compose.foundation.LocalIndication.current, enabled = enabled, role = Role.Button) { onClick() }
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = fgNow, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(
             text,
             style = TextStyle(fontFamily = PosterFonts.text, fontWeight = FontWeight.Bold, fontSize = if (coral) 17.sp else 16.sp),
-            color = fg,
+            color = fgNow,
             maxLines = 2
         )
     }
@@ -784,10 +792,12 @@ internal fun SlateScrollableList(
 ) {
     val scrollState = rememberScrollState()
     val header = remember { SlateHeaderState() }
+    val iconGutter = remember { mutableStateOf(false) }
     Box(modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalSlateHeader provides header,
-            LocalSlateCardMode provides SlateCardMode.Auto
+            LocalSlateCardMode provides SlateCardMode.Auto,
+            LocalSlateIconGutter provides iconGutter
         ) {
             SlateKeycapColumn(
                 Modifier.fillMaxSize().verticalScroll(scrollState),
@@ -938,6 +948,15 @@ fun slateWrapIcon(icon: (@Composable () -> Unit)?, key: Any? = null): (@Composab
     return wrapped
 }
 
+/** Width of a row's leading icon (the tinted squircle). */
+private val SlateIconSlot = 34.dp
+
+/**
+ * Per page: set once any row on it has an icon, so rows without one indent to line up.
+ * Pages where no row has an icon keep their text at the edge.
+ */
+internal val LocalSlateIconGutter = compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>?> { null }
+
 @Composable
 internal fun SlateSettingItem(
     title: String,
@@ -969,11 +988,16 @@ internal fun SlateSettingItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(14.dp))
+        val gutter = LocalSlateIconGutter.current
         if (icon != null) {
-            Box(Modifier.defaultMinSize(minWidth = 24.dp).alpha(if (disabled) 0.5f else 1f), contentAlignment = Alignment.Center) {
+            if (gutter != null && !gutter.value) SideEffect { gutter.value = true }
+            Box(Modifier.defaultMinSize(minWidth = SlateIconSlot).alpha(if (disabled) 0.5f else 1f), contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(LocalContentColor provides c.icon) { icon() }
             }
             Spacer(Modifier.width(12.dp))
+        } else if (gutter?.value == true) {
+            // Another row on this page has an icon: line the text up with it
+            Spacer(Modifier.width(SlateIconSlot + 12.dp))
         }
         Column(
             Modifier

@@ -127,6 +127,12 @@ class IMEManager(
         imes.forEach { it.value.onDeviceUnlocked() }
     }
 
+    // Slate: Android is short on memory, so free the AI model (it reloads on the next keystroke
+    // in an allowed app). Dictionaries and learned words stay.
+    fun onLowMemory() {
+        imes.forEach { (it.value as? GeneralIME)?.freeLanguageModel() }
+    }
+
     private var inInput = false
     fun onStartInput() {
         val ime = getActiveIME(settings.current)

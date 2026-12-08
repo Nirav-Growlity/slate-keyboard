@@ -707,5 +707,19 @@ public class LanguageModelFacilitator(
         scheduleUnload()
     }
 
+    // Slate: the keyboard closed (home screen, app switch). Start the unload timer here too,
+    // or leaving Signal without opening another text field would keep the model loaded forever.
+    public fun onFinishInput() {
+        scheduleUnload()
+    }
+
+    // Slate: Android asked us to free memory. Drop the model now instead of waiting.
+    public fun freeModelNow() {
+        if (languageModel == null) return
+        unloadJob?.cancel()
+        unloadJob = null
+        lifecycleScope.launch(Dispatchers.Default) { destroyModel() }
+    }
+
     public fun isTransformerDisabled(): Boolean = transformerDisabled
 }

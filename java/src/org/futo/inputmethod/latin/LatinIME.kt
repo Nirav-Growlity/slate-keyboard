@@ -1,5 +1,6 @@
 package org.futo.inputmethod.latin
 
+import android.content.ComponentCallbacks2
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -819,11 +820,18 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
     override fun onLowMemory() {
         super.onLowMemory()
         uixManager.cleanUpPersistentStates()
+        imeManager.onLowMemory()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         uixManager.cleanUpPersistentStates()
+        // Slate: free the AI model when the phone is short on memory. Not on UI_HIDDEN (20), which
+        // only means the keyboard closed; the 3-minute unload timer covers that.
+        @Suppress("DEPRECATION")
+        val lowMemory = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW..ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (lowMemory) imeManager.onLowMemory()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
