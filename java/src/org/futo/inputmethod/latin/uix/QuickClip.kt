@@ -238,7 +238,9 @@ object QuickClip {
         }
 
         val text = item.text
-        if(text != null && text.length > 32_000) {
+        // Slate: the link/code/email search runs while the keyboard opens; skip it for long clips
+        // (a link or code is short), offering the whole text as one chip.
+        if(text != null && text.length > 2_000) {
             if(text.length > 500_000) return null
 
             // Skip any processing for huge strings
@@ -282,7 +284,9 @@ object QuickClip {
     private val ClipDescription.mimeTypes: List<String>
         get() = (0 until mimeTypeCount).map { getMimeType(it) }.toList()
 
-    private var cachedPreviousItem: ClipData.Item? = null
+    // Slate: keyed by the copy time (ClipData items are new objects on every read, so comparing
+    // them never matched and the regexes ran on every keyboard open)
+    private var cachedPreviousTimestamp: Long = -1L
     private var cachedPreviousState: QuickClipState? = null
     fun getCurrentState(context: Context): QuickClipState? {
         if(Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
@@ -301,18 +305,17 @@ object QuickClip {
         val firstItem = clip.getItemAt(0)
         if(firstItem == null) return null
 
-        if(cachedPreviousItem == firstItem) return cachedPreviousState?.let {
-            if(it.validUntil < System.currentTimeMillis()) it else null
-        }
-
         val description = clip.description
         if(description == null) return null
 
         val timestamp = description.timestamp
 
         // Only display if copied within the last minute
-        val minimumTimeForQuickClip = System.currentTimeMillis() - (60L * 1000L)
+        val now = System.currentTimeMillis()
+        val minimumTimeForQuickClip = now - (60L * 1000L)
         if(timestamp < minimumTimeForQuickClip || timestamp < timeOfDismissal) return null
+
+        if(timestamp == cachedPreviousTimestamp) return cachedPreviousState?.takeIf { it.validUntil > now }
 
         val isSensitive = clip?.description?.extras?.getBoolean(
             ClipDescription.EXTRA_IS_SENSITIVE, false
@@ -325,7 +328,7 @@ object QuickClip {
             mimeTypes = description.mimeTypes,
             isSensitive = isSensitive
         ).also {
-            cachedPreviousItem = firstItem
+            cachedPreviousTimestamp = timestamp
             cachedPreviousState = it
         }
     }

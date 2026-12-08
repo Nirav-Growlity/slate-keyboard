@@ -1688,6 +1688,15 @@ class UixManager(private val latinIME: LatinIME) {
         floatingPreeditEditing.value = false
     }
 
+    /** Slate: the keyboard opened again, maybe in the same field: offer something copied since. */
+    fun inputViewStarted() {
+        val state = QuickClip.getCurrentState(latinIME) ?: return
+        if(state != quickClipState.value) { // a new copy (the same copy gives the same cached state)
+            quickClipState.value = state
+            inlineStuffHiddenByTyping.value = false
+        }
+    }
+
     fun onInputFinishing() {
         closeActionWindow()
         languageSwitcherDialog?.dismiss()

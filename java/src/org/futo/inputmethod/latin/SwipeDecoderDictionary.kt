@@ -29,6 +29,10 @@ private const val ENGLISH_LM_ASSET = "futo-swipe/chosen_planarian/context_lm.pte
 private const val ENGLISH_LM_VOCAB_ASSET = "futo-swipe/chosen_planarian/vocab.txt"
 private const val ENGLISH_DECODER_ASSET = "futo-swipe/magic_macaw/model_fp32.pte"
 private const val SCORING_ASSET = "futo-swipe/scoring.json"
+// Slate: a word the context model doesn't know is trusted over the context pick at this frequency or
+// more (0-255). The user's own words get 118-240 in their dictionary; stock English words outside the
+// context model are almost all below 120.
+private const val MIN_OWN_WORD_FREQUENCY = 120
 
 @Serializable
 data class Input(
@@ -388,7 +392,8 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
         composedData: ComposedData,
         ngramContext: NgramContext?,
         useHighBeam: Boolean,
-        trieWeights: FloatArray
+        trieWeights: FloatArray,
+        wordFrequency: ((String) -> Int)? = null // Slate: highest frequency of a word in the dictionaries
     ): ArrayList<SuggestedWords.SuggestedWordInfo>? {
         if(context.getSetting(LegacySwipeSetting) == true) return null
         SwipeLearning.init(context) // Slate
@@ -438,7 +443,7 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
             right.addAll(segments.filter { it.pointerId == 1 }.map { transformSegment(it) })
         }
 
-        val wordsContext = ngramContext?.fullContext
+        val fullContext = ngramContext?.fullContext
             ?.lineSequence()
             ?.lastOrNull()
             ?.splitToSequence(whitespaceRegex)
@@ -446,6 +451,11 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
             ?.toList()
             ?.takeLast(10)
             ?: emptyList()
+
+        // Slate: the context model only knows ~32k English words. A word it doesn't know (Hinglish,
+        // names) as context throws it off, so give it only the words after the last one it doesn't know.
+        val vocab = lmVocab(appliedLayoutInfo.lm)
+        val wordsContext = if(vocab == null) fullContext else fullContext.takeLastWhile { lmKnows(vocab, it) }
 
         val decoder = getOrInitDecoder()
         decoder.setContext(wordsContext)
@@ -460,17 +470,32 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
 
         val topK = if(useHighBeam) 4 else 1
 
+        // Slate: on the final result after some context, also decode without context. With context, the
+        // model scores a word it doesn't know (e.g. "kya") so low that it drops out of the candidates.
+        val checkWithoutContext = useHighBeam && vocab != null && wordFrequency != null && wordsContext.isNotEmpty()
+        var noContextTop: String? = null
         val results = synchronized(BinaryDictionary.sTrieUsageLock) {
             if(appliedTries?.isEmpty() != false) {
                 Log.e("SwipeDecoderDictionary", "Applied tries are blank! $appliedTries")
                 return null
             }
-            decoder.recognize(
+            val withContext = decoder.recognize(
                  left.toTypedArray(), right.toTypedArray(),
                  topK = topK,
                  beamWidth = beamWidth,
                  trieWeights = trieWeights
             )
+            if(checkWithoutContext) {
+                decoder.setContext(emptyList())
+                noContextTop = decoder.recognize(
+                    left.toTypedArray(), right.toTypedArray(),
+                    topK = topK,
+                    beamWidth = beamWidth,
+                    trieWeights = trieWeights
+                ).maxByOrNull { it.score }?.word
+                decoder.setContext(wordsContext)
+            }
+            withContext
         }
 
         // basically update it at end of swiping
@@ -512,28 +537,42 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
 
         // Slate: on the final result, move a word the user keeps correcting to to the top
         // (SwipeLearning), and remember the candidates to see what the user ends up keeping.
-        val resultList = results.sortedByDescending { it.score } // best first, as FUTO shows them
-        var shownOrder = resultList.indices.toList()
-        if(useHighBeam && resultList.isNotEmpty()) {
-            val words = resultList.map { it.word }
-            val prevWord = wordsContext.lastOrNull()
-            shownOrder = SwipeLearning.rerank(words, prevWord)
-            val scores = resultList.map { it.score }
-            val ctxCopy = wordsContext.toList()
-            val leftCopy = left.toList()
-            val rightCopy = right.toList()
-            SwipeLearning.onFinalResults(words, shownOrder.map { words[it] }, prevWord) {
-                traceJson(ctxCopy, words, scores, leftCopy, rightCopy)
+        val sorted = results.sortedByDescending { it.score } // best first, as FUTO shows them
+        val words = sorted.map { it.word }.toMutableList()
+        val scores = sorted.map { it.score }.toMutableList()
+        // Slate: without context, the top word is one of the user's own words that the context model
+        // can't judge: trust that over the context-driven pick.
+        noContextTop?.let { w ->
+            if(words.isNotEmpty() && w != words[0] && vocab != null && wordFrequency != null &&
+                    preferWithoutContext(w, vocab, wordFrequency)) {
+                val top = scores[0]
+                val i = words.indexOf(w)
+                if(i > 0) { words.removeAt(i); scores.removeAt(i) }
+                else if(words.size >= maxOf(topK, 1)) { words.removeAt(words.size - 1); scores.removeAt(scores.size - 1) }
+                words.add(0, w)
+                scores.add(0, top + 0.01f)
             }
         }
-        val topScore = resultList.firstOrNull()?.let { (it.score * 1000.0f + 10000.0f).toInt() } ?: 0
+        var shownOrder = words.indices.toList()
+        if(useHighBeam && words.isNotEmpty()) {
+            val prevWord = fullContext.lastOrNull()
+            shownOrder = SwipeLearning.rerank(words, prevWord)
+            val ctxCopy = fullContext.toList()
+            val leftCopy = left.toList()
+            val rightCopy = right.toList()
+            val wordsCopy = words.toList()
+            val scoresCopy = scores.toList()
+            SwipeLearning.onFinalResults(wordsCopy, shownOrder.map { words[it] }, prevWord) {
+                traceJson(ctxCopy, wordsCopy, scoresCopy, leftCopy, rightCopy)
+            }
+        }
+        val topScore = scores.firstOrNull()?.let { (it * 1000.0f + 10000.0f).toInt() } ?: 0
 
-        val list = ArrayList<SuggestedWords.SuggestedWordInfo>(resultList.size)
+        val list = ArrayList<SuggestedWords.SuggestedWordInfo>(words.size)
         shownOrder.forEachIndexed { pos, idx ->
-            val it = resultList[idx]
-            val score = if(pos == 0 && idx != 0) topScore + 1 else (it.score * 1000.0f + 10000.0f).toInt()
+            val score = if(pos == 0 && idx != 0) topScore + 1 else (scores[idx] * 1000.0f + 10000.0f).toInt()
             list.add(SuggestedWords.SuggestedWordInfo(
-                it.word, "", score, SuggestedWords.SuggestedWordInfo.KIND_CORRECTION, this, 0, 0
+                words[idx], "", score, SuggestedWords.SuggestedWordInfo.KIND_CORRECTION, this, 0, 0
             ).apply {
                 mOriginatesFromSwipeModel = true
             })
@@ -541,6 +580,37 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
 
         return list
     }
+
+    // ---- Slate: Hinglish / personal words vs the English-only context model ----------------------
+
+    private var lmVocabCache: Pair<String, Set<String>>? = null
+
+    /** The words the context model knows (its vocab.txt), or null when no context model is used. */
+    private fun lmVocab(lm: String): Set<String>? {
+        if(lm.isEmpty()) return null
+        lmVocabCache?.let { if(it.first == lm) return it.second }
+        val set = try {
+            context.assets.open(vocabFor(lm)).bufferedReader().useLines { lines ->
+                lines.map { it.trim() }.filter { it.isNotEmpty() }.toHashSet()
+            }
+        } catch(e: Exception) {
+            Log.w("SwipeDecoderDictionary", "Couldn't read the context model's words", e)
+            return null
+        }
+        lmVocabCache = lm to set
+        return set
+    }
+
+    private fun lmKnows(vocab: Set<String>, word: String): Boolean {
+        if(word in vocab) return true
+        val lower = word.lowercase(Locale.ROOT)
+        return lower in vocab || lower.replaceFirstChar { it.titlecase(Locale.ROOT) } in vocab
+    }
+
+    /** A lowercase word the context model doesn't know but the dictionaries rate as common (the user's own words). */
+    private fun preferWithoutContext(word: String, vocab: Set<String>, wordFrequency: (String) -> Int): Boolean =
+        word.isNotEmpty() && word == word.lowercase(Locale.ROOT) && !lmKnows(vocab, word) &&
+            wordFrequency(word) >= MIN_OWN_WORD_FREQUENCY
 
     // Slate: one swipe as JSON for the local replay log (points downsampled to <= 64 per segment)
     private fun segJson(seg: SwipeDecoder.SwipeSeg): String {
