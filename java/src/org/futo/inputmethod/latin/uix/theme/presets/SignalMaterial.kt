@@ -192,7 +192,7 @@ val SignalMaterialTheme = ThemeOption(
 // The owner explicitly asked for this on 2026-12-02 ("change everyone to that ui with this update").
 // After this runs once, a theme picked later in Settings -> Theme is left alone. This is the only
 // setting the update writes; any new forced switch needs a new flag key (and the owner's OK).
-private val SignalThemeMigrated = androidx.datastore.preferences.core.booleanPreferencesKey("signalGboardThemeApplied")
+internal val SignalThemeMigrated = androidx.datastore.preferences.core.booleanPreferencesKey("signalGboardThemeApplied")
 
 // Call it from a coroutine, never with a blocking wrapper on the main thread: build 43639 did
 // setSettingBlocking() in SettingsActivity.onCreate, which deadlocked and left the app on the FUTO logo.

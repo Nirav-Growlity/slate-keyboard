@@ -380,10 +380,11 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
     } else Modifier
 
     Box(
-        modifier = textButtonModifier
-            .weight(if (posterPill) 1.15f else 1.0f)
+        // Poster: the pill draws first (under the model icon); slot widths never change while typing
+        modifier = posterBackground
+            .then(textButtonModifier)
+            .weight(1.0f)
             .fillMaxHeight()
-            .then(posterBackground)
             .combinedClickable(
                 enabled = word != null,
                 onClick = onClick,

@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.launch
 import org.futo.inputmethod.latin.uix.dataStore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -31,6 +32,7 @@ import org.futo.inputmethod.latin.uix.theme.PosterDarkScheme
 import org.futo.inputmethod.latin.uix.theme.PosterFonts
 import org.futo.inputmethod.latin.uix.theme.PosterLightScheme
 import org.futo.inputmethod.latin.uix.theme.ThemeOption
+import org.futo.inputmethod.v2keyboard.KeyVisualStyle
 
 const val POSTER_AUTO_KEY = "PosterAuto"
 const val POSTER_LIGHT_KEY = "PosterLight"
@@ -176,17 +178,27 @@ class PosterKeyStyles(context: Context, scheme: KeyboardColorScheme) {
     } else {
         style(context, Poster.NightInk, Poster.Night, Poster.Indigo.copy(alpha = 0.22f))
     }
-    private val butter: Style = style(context, Poster.Butter, Poster.Ink, Poster.Ink.copy(alpha = 0.10f))
+    // One-shot shift: a soft butter tint. Caps lock keeps FUTO's StickyOn style (solid butter, from
+    // secondary/onSecondary), so the two states stay distinguishable.
+    private val butterSoft: Style = if (light) {
+        style(context, Poster.TintButter, Poster.Ink, Poster.Ink.copy(alpha = 0.10f))
+    } else {
+        style(context, Poster.NightTintButter, Poster.NightInk, Color.White.copy(alpha = 0.10f))
+    }
 
     fun apply(cfg: KeyDrawingConfiguration?, keyboard: Keyboard?, key: Key): KeyDrawingConfiguration? {
         if (cfg == null || keyboard == null || cfg.background == null) return cfg
         val s = when (key.code) {
             Constants.CODE_SWITCH_ALPHA_SYMBOL -> ink
             Constants.CODE_SHIFT ->
-                if (keyboard.mId.isAlphabetKeyboard() && key.iconId == KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED) butter else return cfg
+                if (key.visualStyle != KeyVisualStyle.StickyOn && keyboard.mId.isAlphabetKeyboard()
+                    && key.iconId == KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED) butterSoft else return cfg
             else -> return cfg
         }
-        return cfg.copy(background = if (key.pressed) s.bgPressed else s.bg, textColor = s.fg)
+        // Keep the label alpha FUTO chose (expert mode hides or dims function-key labels)
+        val alpha = minOf(android.graphics.Color.alpha(cfg.textColor), android.graphics.Color.alpha(s.fg))
+        val fg = (s.fg and 0x00FFFFFF) or (alpha shl 24)
+        return cfg.copy(background = if (key.pressed) s.bgPressed else s.bg, textColor = fg)
     }
 
     companion object {
@@ -203,25 +215,55 @@ private val PosterThemeApplied = androidx.datastore.preferences.core.booleanPref
 
 /**
  * On the first start of the Poster version, sets the keyboard theme to "Poster auto" (follows the
- * system light/dark mode) once and records it. Touches no other setting. Runs the older Signal theme
- * migration first, so that one can never overwrite Poster afterwards. Call from a coroutine (see
- * [migrateToSignalMaterialThemeOnce] for why).
+ * system light/dark mode) once and records it. Touches no other setting. Done in one DataStore edit
+ * that also marks the older Signal theme migration as done (its only effect would be a theme write
+ * that Poster replaces), so the theme changes once and the old migration can never overwrite Poster.
+ * In direct boot (settings not readable yet) it waits for the unlock and runs then. Call from a
+ * coroutine.
  */
 suspend fun migrateToPosterThemeOnce(context: Context) {
-    migrateToSignalMaterialThemeOnce(context)
-    if (org.futo.inputmethod.latin.BuildConfig.FLAVOR != "signal") return
+    if (org.futo.inputmethod.latin.BuildConfig.FLAVOR != "signal") {
+        migrateToSignalMaterialThemeOnce(context)
+        return
+    }
     try {
         val userManager = context.getSystemService(Context.USER_SERVICE) as android.os.UserManager
-        if (!userManager.isUserUnlocked) return // direct boot: try again after unlock
+        if (!userManager.isUserUnlocked) {
+            runPosterMigrationAfterUnlock(context.applicationContext)
+            return
+        }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             context.dataStore.edit { prefs ->
                 if (prefs[PosterThemeApplied] != true) {
                     prefs[org.futo.inputmethod.latin.uix.THEME_KEY.key] = POSTER_AUTO_KEY
                     prefs[PosterThemeApplied] = true
+                    prefs[SignalThemeMigrated] = true
                 }
             }
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         android.util.Log.w("PosterTheme", "Theme switch failed, keeping the current theme", e)
     }
+}
+
+private val unlockReceiverRegistered = java.util.concurrent.atomic.AtomicBoolean(false)
+
+/** Direct boot: run the switch once the user unlocks (one receiver per process, unregistered after). */
+private fun runPosterMigrationAfterUnlock(app: Context) {
+    if (!unlockReceiverRegistered.compareAndSet(false, true)) return
+    val receiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: android.content.Intent) {
+            try { app.unregisterReceiver(this) } catch (_: Exception) {}
+            unlockReceiverRegistered.set(false)
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                migrateToPosterThemeOnce(app)
+            }
+        }
+    }
+    androidx.core.content.ContextCompat.registerReceiver(
+        app, receiver, android.content.IntentFilter(android.content.Intent.ACTION_USER_UNLOCKED),
+        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+    )
 }

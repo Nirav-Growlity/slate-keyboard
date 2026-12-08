@@ -85,6 +85,7 @@ import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.theme.Poster
 import org.futo.inputmethod.latin.uix.theme.PosterFonts
 import org.futo.inputmethod.latin.uix.theme.getThemeOption
+import org.futo.inputmethod.latin.uix.theme.orDefault
 import org.futo.inputmethod.updates.ConditionalMigrateUpdateNotice
 import java.util.Calendar
 
@@ -269,7 +270,7 @@ private fun Bento(navController: NavHostController) {
     val version by SlateStats.version.collectAsState()
     val shortcuts by SlateShortcuts.list.collectAsState()
     val themeKey = useDataStoreValue(THEME_KEY)
-    val themeName = getThemeOption(context, themeKey)?.name?.takeIf { it != 0 }?.let { stringResource(it) }
+    val themeName = getThemeOption(context, themeKey).orDefault(context).name.takeIf { it != 0 }?.let { stringResource(it) }
         ?: stringResource(R.string.poster_theme_custom)
 
     // Last 7 days of words (stats are on-device numbers only)

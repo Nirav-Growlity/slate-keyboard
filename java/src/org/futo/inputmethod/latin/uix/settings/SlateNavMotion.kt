@@ -243,12 +243,17 @@ fun Modifier.slateEnterFrom(key: Any?, fromEnd: Boolean, enabled: Boolean = true
 @Composable
 fun <S> SlateStepSwitcher(target: S, content: @Composable (S) -> Unit) {
     if (!usesGboardSettings()) return content(target)
+    val reduced = org.futo.inputmethod.latin.uix.theme.posterReducedMotion()
     AnimatedContent(
         targetState = target,
         transitionSpec = {
-            (fadeIn(tween(220, delayMillis = 40, easing = EmphasizedEasing)) +
-                    scaleIn(tween(260, easing = EmphasizedEasing), initialScale = 0.97f)) togetherWith
-                    fadeOut(tween(90, easing = LinearEasing))
+            if (reduced) {
+                fadeIn(tween(120, easing = LinearEasing)) togetherWith fadeOut(tween(90, easing = LinearEasing))
+            } else {
+                (fadeIn(tween(220, delayMillis = 40, easing = EmphasizedEasing)) +
+                        scaleIn(tween(260, easing = EmphasizedEasing), initialScale = 0.97f)) togetherWith
+                        fadeOut(tween(90, easing = LinearEasing))
+            }
         },
         label = "slateStep"
     ) { content(it) }
