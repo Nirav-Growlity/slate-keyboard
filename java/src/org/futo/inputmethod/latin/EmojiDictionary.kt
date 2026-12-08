@@ -3,6 +3,7 @@ package org.futo.inputmethod.latin
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.futo.inputmethod.latin.uix.DataStoreHelper
+import org.futo.inputmethod.latin.uix.EMOJI_SUGGEST_ONLY_MINE
 import org.futo.inputmethod.latin.uix.SHOW_EMOJI_SUGGESTIONS
 import org.futo.inputmethod.latin.uix.actions.PersistentEmojiState
 import java.util.ArrayList
@@ -25,14 +26,26 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
         if(DataStoreHelper.getSetting(SHOW_EMOJI_SUGGESTIONS) == false) return arrayListOf()
 
         var emoji: String? = null
-        // Slate: the emoji this person usually puts after the word comes first
-        val habit = SlateEmojiHabits.lookup(when {
+        val word = when {
             typedWord.isNotEmpty() -> typedWord
             (ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false -> ngramContext?.getNthPrevWord(1)?.toString()
             else -> null
-        })
-        if(habit != null) {
-            emoji = habit
+        }
+        // Slate: the emoji this person usually puts after the word comes first, then the emoji they
+        // use most that fits the word. With "only mine" on (default), nothing else is suggested.
+        val habit = SlateEmojiHabits.lookup(word)
+        val mine = habit ?: word?.takeIf { isWordValidForShortcut(it) }?.let { w ->
+            val lower = w.lowercase(mLocale)
+            val singular = if(lower.length > 3 && lower.endsWith("s")) lower.dropLast(1) else lower
+            SlateEmojiHabits.usedEmojis().firstOrNull {
+                val keywords = PersistentEmojiState.keywordsOf(it)
+                lower in keywords || singular in keywords
+            }
+        }
+        if(mine != null) {
+            emoji = mine
+        } else if(DataStoreHelper.getSetting(EMOJI_SUGGEST_ONLY_MINE) != false) {
+            emoji = null
         } else if(!typedWord.isEmpty()) {
             if(isWordValidForShortcut((typedWord)))
                 emoji = PersistentEmojiState.getShortcut(mLocale, typedWord.lowercase(mLocale))
@@ -44,7 +57,7 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
             }
         }
 
-        if(emoji != null && habit == null) {
+        if(emoji != null && mine == null) {
             emoji = PersistentEmojiState.transformEmojiToLastSkinTone(emoji)
         }
 

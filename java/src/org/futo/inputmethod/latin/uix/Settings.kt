@@ -418,3 +418,9 @@ val SHOW_EMOJI_SUGGESTIONS = SettingsKey(
     key = booleanPreferencesKey("suggestEmojis"),
     default = true
 )
+
+/** Slate: suggest only emojis this person has sent (3+ times) or usually puts after the word. */
+val EMOJI_SUGGEST_ONLY_MINE = SettingsKey(
+    key = booleanPreferencesKey("slate_emoji_only_mine"),
+    default = true
+)

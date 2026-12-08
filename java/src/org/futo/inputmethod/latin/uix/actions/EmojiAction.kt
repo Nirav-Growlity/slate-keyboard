@@ -1136,8 +1136,41 @@ class PersistentEmojiState : PersistentActionState {
                     .distinctBy { it.shortcut }
                     .associate { it.shortcut to it.emoji }
 
+                // Slate: every shortcut word of every emoji (not just the one emoji that wins a word)
+                // (aliases, tags and one-word names only: the score-0 fragments of longer names
+                // would make "see" or "two" suggest an emoji)
+                shortcutsByEmoji = englishShortcuts
+                    .filter { it.score > 0 }
+                    .groupBy({ it.emoji }, { it.shortcut.lowercase(Locale.ROOT) })
+                    .mapValues { (_, words) -> words.filter { it.length > 1 && it !in genericShortcutWords }.toSet() }
+
                 loadedTranslations["en_gemoji"] = EmojiTranslations(englishTranslations)
             }
+        }
+
+        // Slate: words that describe an emoji ("joy", "tears" for the laughing face), from the same
+        // aliases and tags as the shortcuts above. Words too generic to suggest an emoji are left out.
+        @Volatile private var shortcutsByEmoji: Map<String, Set<String>> = emptyMap()
+        private val genericShortcutWords = setOf("face", "man", "woman", "person", "people", "hand", "hands",
+            "sign", "symbol", "with", "of", "the", "and", "on", "in", "black", "white", "new", "top", "up")
+
+        /** The emoji without variation selectors or skin tones. */
+        private fun baseEmoji(emoji: String): String = buildString {
+            var i = 0
+            while (i < emoji.length) {
+                val cp = emoji.codePointAt(i)
+                if (cp != 0xFE0F && cp !in 0x1F3FB..0x1F3FF) appendCodePoint(cp)
+                i += Character.charCount(cp)
+            }
+        }
+
+        /** Lowercase words that describe the emoji; empty until the emoji data has loaded. */
+        @JvmStatic
+        fun keywordsOf(emoji: String): Set<String> {
+            val m = shortcutsByEmoji
+            m[emoji]?.let { return it }
+            val base = baseEmoji(emoji)
+            return m[base] ?: m[base + "\uFE0F"] ?: emptySet()
         }
 
         @JvmStatic

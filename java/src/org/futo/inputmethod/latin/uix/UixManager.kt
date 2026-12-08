@@ -1663,7 +1663,10 @@ class UixManager(private val latinIME: LatinIME) {
     }
 
     private val quickClipState: MutableState<QuickClipState?> = mutableStateOf(null)
-    fun dismissQuickClips() { quickClipState.value = null }
+    fun dismissQuickClips() {
+        quickClipState.value = null
+        QuickClip.markQuickClipDismissed() // Slate: so reopening the keyboard doesn't offer it again
+    }
     fun inputStarted(editorInfo: EditorInfo?) {
         try {
             checkIfDictInstalled()
@@ -1686,6 +1689,15 @@ class UixManager(private val latinIME: LatinIME) {
 
         quickClipState.value = QuickClip.getCurrentState(latinIME)
         floatingPreeditEditing.value = false
+    }
+
+    /** Slate: the keyboard opened again, maybe in the same field: offer something copied since. */
+    fun inputViewStarted() {
+        val state = QuickClip.getCurrentState(latinIME) ?: return
+        if(state != quickClipState.value) { // a new copy (the same copy gives the same cached state)
+            quickClipState.value = state
+            inlineStuffHiddenByTyping.value = false
+        }
     }
 
     fun onInputFinishing() {
