@@ -223,12 +223,14 @@ object SwipeLearning {
 
     private fun save() {
         val p = prefs ?: return
-        val data: String; val win: String; val tot: Int
+        val snapshot: List<Pair<String, Int>>; val win: String; val tot: Int
         synchronized(this) {
-            data = pairs.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+            // Only copy here (fast); the text is built on the writer thread, not while typing
+            snapshot = pairs.entries.map { it.key to it.value }
             win = window.toString(); tot = total; unsaved = 0
         }
         writer.execute {
+            val data = snapshot.joinToString("\n") { "${it.first}\t${it.second}" }
             p.edit().putString("pairs", data).putString("window", win).putInt("total", tot).apply()
         }
     }
