@@ -55,7 +55,8 @@ import org.futo.inputmethod.latin.uix.theme.SlateFonts
 /** Lip color for panel keycaps: the theme's key lip, or a darker shade of the key color. */
 @Composable
 fun slatePanelLip(base: Color = LocalKeyboardScheme.current.keyboardContainer): Color =
-    LocalKeyboardScheme.current.extended.advancedThemeOptions.keyLipColor
+    if (LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) Color.Transparent // Slate Poster: flat, no lips or borders
+    else LocalKeyboardScheme.current.extended.advancedThemeOptions.keyLipColor
         ?: Color.Black.copy(alpha = 0.22f).compositeOver(base)
 
 fun Modifier.slatePanelKeycap(color: Color, lip: Color, radius: Dp, lipHeight: Dp = 2.dp): Modifier = this
