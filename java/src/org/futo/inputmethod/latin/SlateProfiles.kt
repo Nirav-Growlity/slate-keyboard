@@ -78,6 +78,9 @@ object SlateProfiles {
         init(context)
         if (!enabled) return PERSONAL
         if (AiAppAllowlist.isAllowed(context, packageName)) return PERSONAL
+        // Replies typed in a notification come from System UI (the reply box isn't the app's own),
+        // and those are almost always chat replies. (Its password fields never learn anyway.)
+        if (packageName == "com.android.systemui") return PERSONAL
         if (packageName.isNullOrEmpty()) return GENERAL
         return _list.value.firstOrNull { packageName in it.apps }?.id ?: GENERAL
     }
