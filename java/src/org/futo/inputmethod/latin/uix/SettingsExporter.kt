@@ -188,7 +188,7 @@ object SettingsExporter {
     // Slate: its own learning lives in these files (the swipe log and AI training log are left out)
     private val slatePrefsFiles = listOf(
         "slate_kept_words", "slate_swipe_learning", "slate_profiles", "slate_emoji_habits",
-        "slate_stats", "slate_touch_model"
+        "slate_emoji_counts", "slate_stats", "slate_touch_model"
     )
 
     private fun reloadSlateStore(context: Context, name: String) = when (name) {
@@ -196,7 +196,7 @@ object SettingsExporter {
         "slate_swipe_learning" -> org.futo.inputmethod.latin.SwipeLearning.reload(context)
         "slate_touch_model" -> org.futo.inputmethod.keyboard.TouchAdaptation.reload(context)
         "slate_profiles" -> org.futo.inputmethod.latin.SlateProfiles.reload(context)
-        "slate_emoji_habits" -> org.futo.inputmethod.latin.SlateEmojiHabits.reload(context)
+        "slate_emoji_habits", "slate_emoji_counts" -> org.futo.inputmethod.latin.SlateEmojiHabits.reload(context)
         "slate_stats" -> org.futo.inputmethod.latin.SlateStats.reload(context)
         else -> {}
     }

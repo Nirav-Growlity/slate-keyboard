@@ -8,15 +8,25 @@ import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 /**
  * Slate: learns which emoji you put after which word ("night 😴", "jaan 😘"), separately for each
  * app profile, and suggests your usual one first (in place of the keyboard's generic guess).
+ * Also counts how often you send each emoji, so emoji suggestions can stick to the ones you use.
  * Counts only, kept on the phone. Nothing is learned in incognito or where learning is off.
  */
 object SlateEmojiHabits {
     private const val PREFS = "slate_emoji_habits"
+    const val COUNTS_PREFS = "slate_emoji_counts"
     private const val MAX_WORDS = 600
     private const val MIN_COUNT = 2
+    /** An emoji counts as one you use after this many sends (in this profile). */
+    private const val MIN_USES = 3
+    /** A profile with fewer emoji sends than this borrows Personal's counts. */
+    private const val PROFILE_MIN_TOTAL = 10
+    private const val MAX_EMOJIS_PER_PROFILE = 300
     private const val SCOPE = '\u0002'
 
     private var prefs: SharedPreferences? = null
+    private var countPrefs: SharedPreferences? = null
+    // "<profile>\u0002emoji" -> times sent (Personal has no prefix); the emoji as sent, skin tone included
+    private val uses = HashMap<String, Int>()
     // "<profile>\u0002word" -> emoji -> count (Personal has no prefix)
     private val habits = LinkedHashMap<String, LinkedHashMap<String, Int>>(64, 0.75f, true) // least recently used first
 
@@ -30,11 +40,31 @@ object SlateEmojiHabits {
         prefs = p
         habits.clear()
         p.all.forEach { (k, v) -> (v as? String)?.let { habits[k] = decode(it) } }
+        val c = app.getSharedPreferences(COUNTS_PREFS, Context.MODE_PRIVATE)
+        countPrefs = c
+        uses.clear()
+        c.all.forEach { (k, v) -> (v as? Int)?.let { uses[k] = it } }
+        if (!c.getBoolean(SEEDED, false)) {
+            // First run with counts: start from the emojis already learned after words, so emoji
+            // suggestions don't go quiet while the counts build up.
+            val edit = c.edit()
+            habits.forEach { (key, emojis) ->
+                val scope = key.indexOf(SCOPE).let { if (it < 0) "" else key.substring(0, it + 1) }
+                emojis.forEach { (emoji, n) ->
+                    val k = scope + emoji
+                    uses[k] = (uses[k] ?: 0) + n
+                    edit.putInt(k, uses[k]!!)
+                }
+            }
+            edit.putBoolean(SEEDED, true).apply()
+        }
     }
+
+    private const val SEEDED = "\u0001seeded" // a Boolean, so it is never read as an emoji count
 
     /** Re-reads the saved habits (after a backup is restored). */
     @Synchronized
-    fun reload(context: Context) { prefs = null; init(context) }
+    fun reload(context: Context) { prefs = null; countPrefs = null; init(context) }
 
     private fun decode(s: String): LinkedHashMap<String, Int> {
         val m = LinkedHashMap<String, Int>()
@@ -87,11 +117,13 @@ object SlateEmojiHabits {
         return s.isPersonalizationEnabled && !s.mInputAttributes.mNoLearning && !s.mInputAttributes.mIsPasswordField
     }
 
-    /** An emoji was entered right after [word]. */
+    /** An emoji was entered, right after [word] if there was one. */
     @JvmStatic
     fun onEmoji(context: Context, emoji: String, word: String?) {
-        if (word.isNullOrEmpty() || !isEmoji(emoji) || !learningAllowed()) return
+        if (!isEmoji(emoji) || !learningAllowed()) return
         init(context)
+        countUse(emoji)
+        if (word.isNullOrEmpty()) return
         val p = prefs ?: return
         synchronized(this) {
             val k = key(word)
@@ -116,6 +148,41 @@ object SlateEmojiHabits {
         onEmoji(context, text, lastWord(before))
     }
 
+    @Synchronized
+    private fun countUse(emoji: String) {
+        val c = countPrefs ?: return
+        val scope = scope()
+        val k = scope + emoji
+        val n = (uses[k] ?: 0) + 1
+        uses[k] = n
+        val edit = c.edit().putInt(k, n)
+        val mine = uses.keys.filter { inScope(it, scope) }
+        if (mine.size > MAX_EMOJIS_PER_PROFILE) {
+            mine.filter { it != k }.sortedBy { uses[it] ?: 0 }.take(mine.size - MAX_EMOJIS_PER_PROFILE)
+                .forEach { uses.remove(it); edit.remove(it) }
+        }
+        edit.apply()
+    }
+
+    private fun inScope(key: String, scope: String): Boolean =
+        if (scope.isEmpty()) !key.contains(SCOPE) else key.startsWith(scope)
+
+    /**
+     * The emojis this person uses (sent at least [MIN_USES] times), most used first. In a profile
+     * with only a few emoji sends so far, Personal's are used.
+     */
+    @JvmStatic
+    fun usedEmojis(): List<String> {
+        if (countPrefs == null) return emptyList()
+        synchronized(this) {
+            val scope = scope()
+            fun of(s: String) = uses.entries.filter { inScope(it.key, s) }.map { it.key.removePrefix(s) to it.value }
+            var mine = of(scope)
+            if (scope.isNotEmpty() && mine.sumOf { it.second } < PROFILE_MIN_TOTAL) mine = of("")
+            return mine.filter { it.second >= MIN_USES }.sortedByDescending { it.second }.map { it.first }
+        }
+    }
+
     /** The emoji usually put after [word] in this profile, if it's a habit (used at least twice). */
     @JvmStatic
     fun lookup(word: String?): String? {
@@ -136,13 +203,19 @@ object SlateEmojiHabits {
             habits.remove(it); edit.remove(it)
         }
         edit.apply()
+        val scope = if (id == SlateProfiles.PERSONAL) "" else "$id$SCOPE"
+        val countEdit = countPrefs?.edit() ?: return
+        uses.keys.filter { inScope(it, scope) }.forEach { uses.remove(it); countEdit.remove(it) }
+        countEdit.apply()
     }
 
     @Synchronized
     fun forgetAll(context: Context) {
         init(context)
         habits.clear()
+        uses.clear()
         prefs?.edit()?.clear()?.apply()
+        countPrefs?.edit()?.clear()?.apply()
     }
 
     fun count(): Int = synchronized(this) { habits.size }

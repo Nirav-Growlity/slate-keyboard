@@ -101,6 +101,7 @@ import org.futo.inputmethod.latin.uix.BasicThemeProvider
 import org.futo.inputmethod.latin.uix.KeyHintsSetting
 import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
 import org.futo.inputmethod.latin.uix.SHOW_EMOJI_SUGGESTIONS
+import org.futo.inputmethod.latin.uix.EMOJI_SUGGEST_ONLY_MINE
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSettingBlocking
 import org.futo.inputmethod.latin.uix.setSettingBlocking
@@ -113,6 +114,7 @@ import org.futo.inputmethod.latin.uix.settings.PrimarySettingToggleDataStoreItem
 import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
 import org.futo.inputmethod.latin.uix.settings.SettingItem
+import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.SettingRadio
 import org.futo.inputmethod.latin.uix.settings.SettingSlider
 import org.futo.inputmethod.latin.uix.settings.SettingSliderSharedPrefsInt
@@ -883,6 +885,13 @@ val TypingSettingsMenu = UserSettingsMenu(
                 Icon(painterResource(id = R.drawable.smile), contentDescription = null,
                     tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f))
             }
+        ),
+        userSettingToggleDataStore(
+            title = R.string.slate_emoji_only_mine,
+            subtitle = R.string.slate_emoji_only_mine_subtitle,
+            disabledSubtitle = R.string.slate_emoji_only_mine_off,
+            setting = EMOJI_SUGGEST_ONLY_MINE,
+            disabled = { !useDataStoreValue(SHOW_EMOJI_SUGGESTIONS) }
         ),
         userSettingToggleSharedPrefs(
             title = R.string.auto_cap,

@@ -22,4 +22,7 @@
     <string name="slate_about_pay_subtitle" translatable="false">Support the developers of the original app</string>
     <string name="slate_about_font" translatable="false">Slate Sans font</string>
     <string name="slate_about_font_subtitle" translatable="false">Based on Google Sans Flex, SIL Open Font License 1.1</string>
+    <string name="slate_emoji_only_mine" translatable="false">Only emojis I use</string>
+    <string name="slate_emoji_only_mine_subtitle" translatable="false">Suggests an emoji only if you\'ve sent it a few times, or usually put it after that word</string>
+    <string name="slate_emoji_only_mine_off" translatable="false">Also suggests other emojis that match the word</string>
 </resources>
