@@ -398,8 +398,8 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
 
         Subtypes.addDefaultSubtypesIfNecessary(this)
 
-        // Signal Keyboard: move existing installs to the Gboard-style theme once
-        launchJob { org.futo.inputmethod.latin.uix.theme.presets.migrateToSignalMaterialThemeOnce(this@LatinIME) }
+        // Signal Keyboard / Slate Poster: one-time theme switches (Poster runs once, then never again)
+        launchJob { org.futo.inputmethod.latin.uix.theme.presets.migrateToPosterThemeOnce(this@LatinIME) } // Slate Poster: runs the Signal one first
         getSettingBlocking(THEME_KEY).let {
             val themeOption = getThemeOption(this, it).orDefault(this@LatinIME)
 

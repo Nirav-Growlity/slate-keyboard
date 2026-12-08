@@ -507,14 +507,18 @@ fun SlateButton(
     icon: Painter? = null,
     onCard: Boolean = false,
     coral: Boolean = false,
+    fillOverride: Color? = null,
+    contentOverride: Color? = null,
 ) {
     val c = slateColors()
     val fill = when {
+        fillOverride != null -> fillOverride
         secondary -> if (onCard) c.page else c.chip
         coral -> c.fill
         else -> c.strong
     }
     val fg = when {
+        contentOverride != null -> contentOverride
         secondary -> c.text
         coral -> c.onFill
         else -> c.onStrong

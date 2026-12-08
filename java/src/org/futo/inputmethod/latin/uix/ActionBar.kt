@@ -73,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.scale
@@ -301,8 +302,15 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 
     val isAutocorrect = forcePrimary || (isPrimary && words.mWillAutoCorrect)
 
-    val color = when(isAutocorrect) {
-        true -> LocalKeyboardScheme.current.onSurface
+    // Slate Poster: the word space commits sits in a coral pill (ink text), the emoji in a butter dot.
+    // Drawn as plain fills behind the text; they swap with the suggestions, never animate.
+    val poster = LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys
+    val posterPill = poster && isAutocorrect && !isEmoji && word != null
+    val posterDot = poster && isEmoji && word != null
+
+    val color = when {
+        posterPill -> org.futo.inputmethod.latin.uix.theme.Poster.Ink
+        isAutocorrect -> LocalKeyboardScheme.current.onSurface
         else -> LocalKeyboardScheme.current.onSurfaceVariant
     }
 
@@ -340,15 +348,42 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
         }
     }
 
-    val textStyle = when(isAutocorrect) {
-        true -> suggestionStylePrimary
-        false -> suggestionStyleAlternative
-    }.copy(color = color).withCustomFont(potentiallyCompatEmojiFont)
+    val textStyle = when {
+        poster && !isEmoji -> TextStyle(
+            fontFamily = org.futo.inputmethod.latin.uix.theme.PosterFonts.display,
+            fontWeight = if (posterPill) FontWeight.ExtraBold else FontWeight.SemiBold,
+            fontSize = 17.sp,
+            lineHeight = 22.sp,
+        ).copy(color = color)
+        isAutocorrect -> suggestionStylePrimary.copy(color = color).withCustomFont(potentiallyCompatEmojiFont)
+        else -> suggestionStyleAlternative.copy(color = color).withCustomFont(potentiallyCompatEmojiFont)
+    }
+
+    val posterFill = when {
+        posterPill -> org.futo.inputmethod.latin.uix.theme.Poster.Coral
+        posterDot -> org.futo.inputmethod.latin.uix.theme.Poster.Butter
+        else -> null
+    }
+    val posterBackground = if (posterFill != null) Modifier.drawBehind {
+        if (posterDot) {
+            drawCircle(posterFill, radius = 18.dp.toPx())
+        } else {
+            val h = 34.dp.toPx()
+            val inset = 3.dp.toPx()
+            drawRoundRect(
+                posterFill,
+                topLeft = Offset(inset, (size.height - h) / 2f),
+                size = androidx.compose.ui.geometry.Size(size.width - inset * 2, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+            )
+        }
+    } else Modifier
 
     Box(
         modifier = textButtonModifier
-            .weight(1.0f)
+            .weight(if (posterPill) 1.15f else 1.0f)
             .fillMaxHeight()
+            .then(posterBackground)
             .combinedClickable(
                 enabled = word != null,
                 onClick = onClick,
@@ -382,6 +417,7 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 }
 
 @Composable fun RowScope.SuggestionSeparator() {
+    if (LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) return // Slate Poster: no dividers
     Box(
         modifier = Modifier
             .fillMaxHeight(0.66f)
@@ -723,13 +759,22 @@ fun ActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
 
 @Composable
 fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
-    val bgCol = LocalKeyboardScheme.current.keyboardContainer
+    // Slate Poster: the tools button is an indigo 36dp squircle (white glyph; indigo-dark with night glyph in dark)
+    val poster = LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys
+    val posterLight = LocalKeyboardScheme.current.keyboardSurface.luminance() > 0.5f
+    val bgCol = if (poster) {
+        if (posterLight) org.futo.inputmethod.latin.uix.theme.Poster.Indigo else org.futo.inputmethod.latin.uix.theme.Poster.IndigoDark
+    } else LocalKeyboardScheme.current.keyboardContainer
         .let { if(LocalKeyboardScheme.current.usesGboardActionBar) LocalKeyboardScheme.current.keyboardContainerVariant else it } // Signal Keyboard: tonal circle
-    val fgCol = LocalKeyboardScheme.current.onKeyboardContainer
+    val fgCol = if (poster) {
+        if (posterLight) Color.White else org.futo.inputmethod.latin.uix.theme.Poster.Night
+    } else LocalKeyboardScheme.current.onKeyboardContainer
 
     val circleRadius = with(LocalDensity.current) {
         16.dp.toPx()
     }
+    val squircle = with(LocalDensity.current) { 36.dp.toPx() }
+    val squircleRadius = with(LocalDensity.current) { 12.dp.toPx() }
 
     IconButton(
         onClick = onClick,
@@ -744,7 +789,14 @@ fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
             )
             .fillMaxHeight()
             .drawBehind {
-                drawCircle(
+                if (poster) {
+                    drawRoundRect(
+                        color = bgCol,
+                        topLeft = Offset((size.width - squircle) / 2f, (size.height - squircle) / 2f),
+                        size = androidx.compose.ui.geometry.Size(squircle, squircle),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(squircleRadius)
+                    )
+                } else drawCircle(
                     color = bgCol,
                     radius = circleRadius,
                     style = Fill

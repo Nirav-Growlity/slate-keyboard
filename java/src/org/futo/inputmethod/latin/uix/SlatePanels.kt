@@ -231,5 +231,9 @@ fun SlatePillTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
 
 /** Background for a selected item in a panel (emoji category, etc.): a soft coral (theme primary) tint. */
 @Composable
-fun slateSelectedTint(): Color? =
-    if (org.futo.inputmethod.latin.uix.settings.usesGboardSettings()) LocalKeyboardScheme.current.primary.copy(alpha = 0.28f) else null
+fun slateSelectedTint(): Color? = when {
+    // Slate Poster: a solid coral pill (ink content)
+    LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys -> org.futo.inputmethod.latin.uix.theme.Poster.Coral
+    org.futo.inputmethod.latin.uix.settings.usesGboardSettings() -> LocalKeyboardScheme.current.primary.copy(alpha = 0.28f)
+    else -> null
+}

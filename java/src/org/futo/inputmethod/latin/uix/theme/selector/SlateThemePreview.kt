@@ -170,10 +170,10 @@ internal fun SlateThemeTile(
 
 /** "Slate auto": the light theme on the left, the dark one on the right, split diagonally. */
 @Composable
-internal fun SlateAutoThemeTile(name: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun SlateAutoThemeTile(name: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit, poster: Boolean = false) {
     val context = LocalContext.current
-    val light = remember { SlateLightTheme.obtainColors(context) }
-    val dark = remember { SlateDarkTheme.obtainColors(context) }
+    val light = remember(poster) { (if (poster) org.futo.inputmethod.latin.uix.theme.presets.PosterLightTheme else SlateLightTheme).obtainColors(context) }
+    val dark = remember(poster) { (if (poster) org.futo.inputmethod.latin.uix.theme.presets.PosterDarkTheme else SlateDarkTheme).obtainColors(context) }
     TileFrame(isSelected, modifier, null, onClick) {
         Box(Modifier.fillMaxSize()) {
             TileBody(light, name)

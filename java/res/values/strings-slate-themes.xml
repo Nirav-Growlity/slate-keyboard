@@ -4,4 +4,7 @@
     <string name="slate_theme_light" translatable="false">Slate light</string>
     <string name="slate_theme_dark" translatable="false">Slate dark</string>
     <string name="slate_theme_auto" translatable="false">Slate auto</string>
+    <string name="poster_theme_light" translatable="false">Poster light</string>
+    <string name="poster_theme_dark" translatable="false">Poster dark</string>
+    <string name="poster_theme_auto" translatable="false">Poster auto</string>
 </resources>

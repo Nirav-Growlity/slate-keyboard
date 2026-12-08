@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.navigation.NavHostController
 import org.futo.inputmethod.latin.SlateEmojiHabits
 import org.futo.inputmethod.latin.SlateStats
@@ -55,8 +57,8 @@ private fun n(v: Int) = "%,d".format(v)
 private fun Big(value: String, label: String, modifier: Modifier) {
     val c = slateColors()
     androidx.compose.foundation.layout.Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold), color = c.text)
-        Text(label, style = slateRowSubtitle(), color = c.sub)
+        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp), color = c.onTileStats, maxLines = 1)
+        Text(label, style = slateRowSubtitle(), color = c.onTileStats.copy(alpha = 0.85f))
     }
 }
 
@@ -94,7 +96,15 @@ fun TypingStatsScreen(navController: NavHostController) {
     ScrollableList {
         ScreenTitle("Typing stats", showBack = true, navController)
 
-        SlateCardBox(Modifier.padding(horizontal = SlateMargin), contentPadding = PaddingValues(16.dp)) {
+        // Slate Poster: the summary is the indigo hero card (white text, today's bar in butter)
+        androidx.compose.foundation.layout.Column(
+            Modifier
+                .padding(horizontal = SlateMargin)
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(org.futo.inputmethod.latin.uix.theme.Poster.RadiusCard))
+                .background(c.tileStats)
+                .padding(16.dp)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Big(n(today.words), "words today", Modifier.weight(1f))
                 Big(n(week.words), "this week", Modifier.weight(1f))
@@ -112,14 +122,14 @@ fun TypingStatsScreen(navController: NavHostController) {
                 counts.forEachIndexed { i, v ->
                     val h = if (v == 0) 2.dp.toPx() else (size.height * v / max).coerceAtLeast(3.dp.toPx())
                     drawRoundRect(
-                        if (i == 13) c.fill else c.fill.copy(alpha = 0.45f),
+                        if (i == 13) org.futo.inputmethod.latin.uix.theme.Poster.Butter else c.onTileStats.copy(alpha = 0.35f),
                         topLeft = Offset(i * (w + gap), size.height - h),
                         size = Size(w, h),
                         cornerRadius = CornerRadius(3.dp.toPx())
                     )
                 }
             }
-            Text("Last 14 days", style = slateRowSubtitle(), color = c.sub, modifier = Modifier.padding(top = 6.dp))
+            Text("Last 14 days", style = slateRowSubtitle(), color = c.onTileStats.copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp))
         }
 
         SlateSectionHeader("This week")

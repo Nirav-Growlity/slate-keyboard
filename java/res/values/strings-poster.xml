@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slate Poster redesign strings (modified version of FUTO Keyboard) -->
+<resources>
+    <string name="poster_home_typing" translatable="false">Typing</string>
+    <string name="poster_home_more" translatable="false">More</string>
+    <string name="poster_theme_custom" translatable="false">Custom theme</string>
+    <string name="poster_tile_stats_sub" translatable="false">words this week · %1$d%% swiped</string>
+    <string name="poster_tile_ai" translatable="false">AI in Signal</string>
+    <plurals name="poster_tile_shortcuts_count" translatable="false">
+        <item quantity="one">%d shortcut</item>
+        <item quantity="other">%d shortcuts</item>
+    </plurals>
+</resources>

@@ -38,6 +38,9 @@ data class ThemeOption(
 )
 
 val ThemeOptions = mapOf(
+    org.futo.inputmethod.latin.uix.theme.presets.PosterAutoTheme.key to org.futo.inputmethod.latin.uix.theme.presets.PosterAutoTheme, // Slate Poster
+    org.futo.inputmethod.latin.uix.theme.presets.PosterLightTheme.key to org.futo.inputmethod.latin.uix.theme.presets.PosterLightTheme, // Slate Poster
+    org.futo.inputmethod.latin.uix.theme.presets.PosterDarkTheme.key to org.futo.inputmethod.latin.uix.theme.presets.PosterDarkTheme, // Slate Poster
     org.futo.inputmethod.latin.uix.theme.presets.SlateAutoTheme.key to org.futo.inputmethod.latin.uix.theme.presets.SlateAutoTheme, // Slate
     org.futo.inputmethod.latin.uix.theme.presets.SlateLightTheme.key to org.futo.inputmethod.latin.uix.theme.presets.SlateLightTheme, // Slate
     org.futo.inputmethod.latin.uix.theme.presets.SlateDarkTheme.key to org.futo.inputmethod.latin.uix.theme.presets.SlateDarkTheme, // Slate
@@ -77,7 +80,7 @@ fun defaultThemeOption(context: Context): ThemeOption =
     if(context.resources.getBoolean(R.bool.use_dev_styling)) {
         DevTheme
     } else {
-        org.futo.inputmethod.latin.uix.theme.presets.SlateAutoTheme // Slate: default while the theme setting is unset (FUTO used DynamicSystemTheme / DefaultDarkScheme)
+        org.futo.inputmethod.latin.uix.theme.presets.PosterAutoTheme // Slate: default while the theme setting is unset (FUTO used DynamicSystemTheme / DefaultDarkScheme)
     }
 
 fun getThemeOption(context: Context, key: String): ThemeOption? {

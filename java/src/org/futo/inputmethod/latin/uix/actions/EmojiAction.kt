@@ -692,7 +692,9 @@ private fun EmojiCategoriesContainer(
                     toggleableState = ToggleableState(it == activeCategoryItem)
                 }
             ) {
-                val color = MaterialTheme.colorScheme.onBackground.copy(
+                val color = if (it == activeCategoryItem && org.futo.inputmethod.latin.uix.LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) {
+                    org.futo.inputmethod.latin.uix.theme.Poster.Ink // Slate Poster: ink on the coral pill
+                } else MaterialTheme.colorScheme.onBackground.copy(
                     alpha = if (it == activeCategoryItem) {
                         1.0f
                     } else {
