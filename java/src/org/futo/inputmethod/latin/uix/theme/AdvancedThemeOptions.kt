@@ -56,4 +56,6 @@ data class AdvancedThemeOptions(
     val keyLip: Dp? = null,
     val keyLipColor: androidx.compose.ui.graphics.Color? = null,
     val actionKeyLipColor: androidx.compose.ui.graphics.Color? = null,
+    // Slate Poster: ink ?123 key, butter Shift when on, coral word pill and butter emoji dot in the bar.
+    val posterKeys: Boolean = false,
 )

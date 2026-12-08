@@ -81,6 +81,7 @@ import org.futo.inputmethod.updates.openURI
 fun ThemePreview(theme: ThemeOption, isSelected: Boolean = false, overrideName: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit = { }) {
     if(theme == DynamicSystemTheme) return DynamicThemePreview(isSelected, onClick)
     if(org.futo.inputmethod.latin.uix.settings.usesGboardSettings() && theme.key == org.futo.inputmethod.latin.uix.theme.presets.SlateAutoTheme.key) return SlateAutoThemeTile(overrideName ?: stringResource(theme.name), isSelected, modifier, onClick) // Slate
+    if(org.futo.inputmethod.latin.uix.settings.usesGboardSettings() && theme.key == org.futo.inputmethod.latin.uix.theme.presets.POSTER_AUTO_KEY) return SlateAutoThemeTile(overrideName ?: stringResource(theme.name), isSelected, modifier, onClick, poster = true) // Slate Poster
 
     val context = LocalContext.current
     val colors = remember(theme) { theme.obtainColors(context) }

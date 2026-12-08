@@ -1,5 +1,6 @@
 package org.futo.inputmethod.latin
 
+import android.content.ComponentCallbacks2
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -398,8 +399,8 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
 
         Subtypes.addDefaultSubtypesIfNecessary(this)
 
-        // Signal Keyboard: move existing installs to the Gboard-style theme once
-        launchJob { org.futo.inputmethod.latin.uix.theme.presets.migrateToSignalMaterialThemeOnce(this@LatinIME) }
+        // Signal Keyboard / Slate Poster: one-time theme switches (Poster runs once, then never again)
+        launchJob { org.futo.inputmethod.latin.uix.theme.presets.migrateToPosterThemeOnce(this@LatinIME) } // Slate Poster: runs the Signal one first
         getSettingBlocking(THEME_KEY).let {
             val themeOption = getThemeOption(this, it).orDefault(this@LatinIME)
 
@@ -819,11 +820,19 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
     override fun onLowMemory() {
         super.onLowMemory()
         uixManager.cleanUpPersistentStates()
+        if (!isInputViewShown) imeManager.onLowMemory()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         uixManager.cleanUpPersistentStates()
+        // Slate: free the AI model when the phone is short on memory. Not on UI_HIDDEN (20), which
+        // only means the keyboard closed; the 3-minute unload timer covers that.
+        @Suppress("DEPRECATION")
+        val lowMemory = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW..ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        // Never while the keyboard is open: the next keystroke would reload it, again and again.
+        if (lowMemory && !isInputViewShown) imeManager.onLowMemory()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)

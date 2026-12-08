@@ -692,7 +692,9 @@ private fun EmojiCategoriesContainer(
                     toggleableState = ToggleableState(it == activeCategoryItem)
                 }
             ) {
-                val color = MaterialTheme.colorScheme.onBackground.copy(
+                val color = if (it == activeCategoryItem && org.futo.inputmethod.latin.uix.LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) {
+                    org.futo.inputmethod.latin.uix.theme.Poster.Ink // Slate Poster: ink on the coral pill
+                } else MaterialTheme.colorScheme.onBackground.copy(
                     alpha = if (it == activeCategoryItem) {
                         1.0f
                     } else {
@@ -761,6 +763,23 @@ private fun LettersKey(onExit: () -> Unit) {
             this.text = AnnotatedString("Letters")
         }
         .size(48.dp)) {
+        if (org.futo.inputmethod.latin.uix.LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) {
+            // Slate Poster: ABC as an ink key (paper text), like ?123 on the keyboard
+            val k = org.futo.inputmethod.latin.uix.LocalKeyboardScheme.current
+            Box(
+                Modifier.size(44.dp, 36.dp)
+                    .background(k.onBackground, RoundedCornerShape(org.futo.inputmethod.latin.uix.theme.Poster.RadiusKey)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "ABC",
+                    fontSize = 13.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontFamily = org.futo.inputmethod.latin.uix.theme.PosterFonts.text,
+                    color = k.background
+                )
+            }
+        } else
         Text("ABC", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
     }
 }

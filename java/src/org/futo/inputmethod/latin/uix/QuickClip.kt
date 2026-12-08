@@ -8,7 +8,19 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -105,8 +117,56 @@ fun QuickClipState?.filterIfDismissed(): QuickClipState? = when {
     else -> this
 }
 
+/** Slate Poster: the paste chip as a butter pill (ink text) with the kind icon in an ink dot. */
+@Composable
+private fun PosterQuickClipPill(icon: Painter, contentDescription: String, text: String?, uri: Uri?, onActivate: () -> Unit) {
+    val ink = org.futo.inputmethod.latin.uix.theme.Poster.Ink
+    val butter = org.futo.inputmethod.latin.uix.theme.Poster.Butter
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .padding(horizontal = 3.dp)
+            .clearAndSetSemantics {
+                this.role = Role.Button
+                this.contentDescription = contentDescription
+                this.onClick(action = { onActivate(); true })
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier
+                .height(36.dp)
+                .widthIn(max = 240.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(butter)
+                .clickable { onActivate() }
+                .padding(start = 5.dp, end = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = CenterVertically
+        ) {
+            Box(Modifier.size(26.dp).clip(CircleShape).background(ink), contentAlignment = Alignment.Center) {
+                Icon(if (uri != null && text == null) painterResource(R.drawable.image) else icon, contentDescription = null, tint = butter, modifier = Modifier.size(15.dp))
+            }
+            if (text != null) {
+                Text(
+                    text.replace("\n", " "),
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFamily = org.futo.inputmethod.latin.uix.theme.PosterFonts.text,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    ),
+                    color = ink,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun QuickClipPill(icon: Painter, contentDescription: String, text: String?, uri: Uri?, onActivate: () -> Unit) {
+    if (LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) return PosterQuickClipPill(icon, contentDescription, text, uri, onActivate) // Slate Poster
     Box(Modifier.fillMaxHeight().clickable {
         onActivate()
     }.padding(4.dp).clearAndSetSemantics {
@@ -156,7 +216,39 @@ fun RowScope.QuickClipView(state: QuickClipState, dismiss: () -> Unit) {
     } else state.isSensitive
 
     val view = LocalView.current
-    LazyRow(Modifier.weight(1.0f)) {
+
+    // Slate Poster: the chip comes in once (200 ms: fade, scale 0.95 -> 1, 4dp rise; reduced motion:
+    // 120 ms fade). It leaves instantly, because it leaves when you start typing.
+    val poster = LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys
+    val reduced = org.futo.inputmethod.latin.uix.theme.posterReducedMotion()
+    val inspection = LocalInspectionMode.current
+    val appear = remember(state.createdAt) { Animatable(if (poster && !inspection) 0f else 1f) }
+    LaunchedEffect(state.createdAt) {
+        if (appear.value < 1f) appear.animateTo(
+            1f,
+            tween(
+                if (reduced) org.futo.inputmethod.latin.uix.theme.PosterMotion.ReducedMs else org.futo.inputmethod.latin.uix.theme.PosterMotion.ChipEnterMs,
+                easing = if (reduced) LinearEasing else org.futo.inputmethod.latin.uix.theme.PosterMotion.Ease
+            )
+        )
+    }
+    val appearModifier = if (poster) Modifier.graphicsLayer {
+        val p = appear.value
+        if (p < 1f) {
+            alpha = p
+            if (!reduced) {
+                val s = 0.95f + 0.05f * p
+                scaleX = s; scaleY = s
+                translationY = (1f - p) * 4.dp.toPx()
+            }
+        }
+    } else Modifier
+
+    LazyRow(
+        Modifier.weight(1.0f).then(appearModifier),
+        horizontalArrangement = if (poster) Arrangement.Center else Arrangement.Start,
+        verticalAlignment = CenterVertically
+    ) {
         state.image?.let { uri ->
             item {
                 QuickClipPill(

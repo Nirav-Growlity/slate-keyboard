@@ -59,7 +59,10 @@ import kotlin.math.roundToInt
 //    Letting go finishes it; cancelling puts everything back.
 // The dim comes from fading the page underneath over a black backdrop behind the NavHost.
 
-private const val NavMs = 400
+// Poster: opening a page 260 ms, going back 180 ms (exits faster than enters), ease-out.
+private const val NavMs = 260
+private const val BackMs = 180
+private const val ReducedMs = 120
 private const val GestureMs = 400
 /** Part of the back gesture timeline (ms) spent shrinking the page in place. */
 private const val ShrinkMs = 100
@@ -72,6 +75,7 @@ class SlateNavMotion(
     private val view: View,
     private val density: Density,
     isLight: Boolean,
+    private val reduced: Boolean = false,
 ) {
     /** Alpha of a page under another page (it's drawn over black, so this is the dim). */
     private val dim = if (isLight) 0.88f else 0.62f
@@ -85,18 +89,22 @@ class SlateNavMotion(
     }
 
     fun enter(): EnterTransition =
+        if (reduced) fadeIn(tween(ReducedMs)) else
         slideInHorizontally(tween(NavMs, easing = EmphasizedEasing)) { it }
 
     fun exit(): ExitTransition =
+        if (reduced) fadeOut(tween(ReducedMs), targetAlpha = dim) else
         slideOutHorizontally(tween(NavMs, easing = EmphasizedEasing)) { -it / Parallax } +
                 fadeOut(tween(NavMs, easing = EmphasizedEasing), targetAlpha = dim)
 
     fun popEnter(): EnterTransition =
-        slideInHorizontally(tween(NavMs, easing = EmphasizedEasing)) { -it / Parallax } +
-                fadeIn(tween(NavMs, easing = EmphasizedEasing), initialAlpha = dim)
+        if (reduced) fadeIn(tween(ReducedMs), initialAlpha = dim) else
+        slideInHorizontally(tween(BackMs, easing = EmphasizedEasing)) { -it / Parallax } +
+                fadeIn(tween(BackMs, easing = EmphasizedEasing), initialAlpha = dim)
 
     fun popExit(): ExitTransition =
-        slideOutHorizontally(tween(NavMs, easing = EmphasizedEasing)) { it }
+        if (reduced) fadeOut(tween(ReducedMs)) else
+        slideOutHorizontally(tween(BackMs, easing = EmphasizedEasing)) { it }
 
     // The gesture timeline is scrubbed by the finger, so it is linear apart from the shrink.
     private fun dir(edge: Int) = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
@@ -145,7 +153,8 @@ fun rememberSlateNavMotion(navController: NavController): SlateNavMotion? {
     val view = LocalView.current
     val density = LocalDensity.current
     val isLight = slateColors().isLight
-    return remember(navController, view, density, isLight) { SlateNavMotion(navController, view, density, isLight) }
+    val reduced = org.futo.inputmethod.latin.uix.theme.posterReducedMotion()
+    return remember(navController, view, density, isLight, reduced) { SlateNavMotion(navController, view, density, isLight, reduced) }
 }
 
 /** Black backdrop behind the NavHost, so a page fading out under another one dims. */
@@ -215,13 +224,17 @@ inline fun <reified T : Any> NavGraphBuilder.page(
 /** Animates content in when [key] changes, coming [fromEnd] (or from the start side). */
 @Composable
 fun Modifier.slateEnterFrom(key: Any?, fromEnd: Boolean, enabled: Boolean = true, distance: Float = 0.08f): Modifier {
+    // Poster panels: 200 ms fade + 8dp rise, ease-out; reduced motion: 120 ms fade only.
+    val reduced = org.futo.inputmethod.latin.uix.theme.posterReducedMotion()
     val a = remember(key) { Animatable(if (enabled) 0f else 1f) }
-    LaunchedEffect(key) { if (a.value < 1f) a.animateTo(1f, tween(260, easing = EmphasizedEasing)) }
+    LaunchedEffect(key) {
+        if (a.value < 1f) a.animateTo(1f, tween(if (reduced) 120 else 200, easing = if (reduced) LinearEasing else EmphasizedEasing))
+    }
     return graphicsLayer {
         val p = a.value
         if (p < 1f) {
-            alpha = 0.25f + 0.75f * p
-            translationX = (1f - p) * distance * size.width * (if (fromEnd) 1f else -1f)
+            alpha = p
+            if (!reduced) translationY = (1f - p) * 8.dp.toPx()
         }
     }
 }
@@ -230,12 +243,17 @@ fun Modifier.slateEnterFrom(key: Any?, fromEnd: Boolean, enabled: Boolean = true
 @Composable
 fun <S> SlateStepSwitcher(target: S, content: @Composable (S) -> Unit) {
     if (!usesGboardSettings()) return content(target)
+    val reduced = org.futo.inputmethod.latin.uix.theme.posterReducedMotion()
     AnimatedContent(
         targetState = target,
         transitionSpec = {
-            (fadeIn(tween(260, delayMillis = 60, easing = LinearOutSlowInEasing)) +
-                    scaleIn(tween(320, easing = EmphasizedEasing), initialScale = 0.96f)) togetherWith
-                    fadeOut(tween(90, easing = LinearEasing))
+            if (reduced) {
+                fadeIn(tween(120, easing = LinearEasing)) togetherWith fadeOut(tween(90, easing = LinearEasing))
+            } else {
+                (fadeIn(tween(220, delayMillis = 40, easing = EmphasizedEasing)) +
+                        scaleIn(tween(260, easing = EmphasizedEasing), initialScale = 0.97f)) togetherWith
+                        fadeOut(tween(90, easing = LinearEasing))
+            }
         },
         label = "slateStep"
     ) { content(it) }

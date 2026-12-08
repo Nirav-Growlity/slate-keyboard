@@ -34,8 +34,13 @@ class LanguageModel(
     val modelInfoLoader: ModelInfoLoader,
     val locale: Locale
 ) {
+    // Slate: set once closed; a closed model never loads again (the facilitator makes a new one)
+    @Volatile private var closed = false
+
     private suspend fun loadModel() = withContext(LanguageModelScope) {
+        if (closed) return@withContext
         withContext(Dispatchers.Main) { JniUtils.loadNativeLibrary() }
+        if (closed) return@withContext
 
         val modelPath = modelInfoLoader.path.absolutePath
         mNativeState = openNative(modelPath)
@@ -351,6 +356,7 @@ class LanguageModel(
     }
 
     suspend fun closeInternalLocked() = withContext(LanguageModelScope) {
+        closed = true
         if (mNativeState != 0L) {
             closeNative(mNativeState)
             mNativeState = 0

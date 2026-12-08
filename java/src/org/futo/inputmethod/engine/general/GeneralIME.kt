@@ -297,7 +297,10 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         dictionaryFacilitator.onFinishInput(context)
         updateSuggestionJob?.cancel()
         delayedSync()
+        languageModelFacilitator.onFinishInput()
     }
+
+    fun freeLanguageModel() = languageModelFacilitator.freeModelNow()
 
     override fun onUpdateSelection(
         oldSelStart: Int,

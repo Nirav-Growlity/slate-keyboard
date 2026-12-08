@@ -5,6 +5,17 @@ package org.futo.inputmethod.latin.uix.settings.pages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.uix.settings.slateKeycap
+import org.futo.inputmethod.latin.uix.settings.slateTileTitle
+import org.futo.inputmethod.latin.uix.theme.Poster
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -57,6 +68,7 @@ import org.futo.inputmethod.latin.uix.settings.useSharedPrefsBool
 
 const val SLATE_SHORTCUTS_NAV_PATH = "slateShortcuts"
 
+
 private val Ideas = listOf(
     "omw" to "on my way",
     "brb" to "be right back",
@@ -68,32 +80,57 @@ private val Ideas = listOf(
     "lmk" to "let me know",
 )
 
-/** The shortcut letters shown as a small keycap-like pill. */
+/** The shortcut letters as an ink keycap (Bricolage 800). */
 @Composable
 private fun KeyPill(key: String) {
     val c = slateColors()
-    Text(
-        key,
-        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-        color = c.onFill,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .widthIn(min = 52.dp, max = 120.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(c.fill)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    )
+    Box(
+        Modifier
+            .widthIn(min = 58.dp, max = 120.dp)
+            .height(34.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.text)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            key,
+            style = androidx.compose.ui.text.TextStyle(fontFamily = org.futo.inputmethod.latin.uix.theme.PosterFonts.display, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp),
+            color = c.page,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
+
+/** Inputs on the butter card: white fields with ink text and a 2dp ink ring when focused. */
+@Composable
+private fun onButterFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White,
+    focusedBorderColor = Poster.Ink,
+    unfocusedBorderColor = Color.Transparent,
+    errorContainerColor = Color.White,
+    cursorColor = Poster.Coral,
+    focusedLabelColor = Poster.Ink2,
+    unfocusedLabelColor = Poster.Ink2,
+    focusedTextColor = Poster.Ink,
+    unfocusedTextColor = Poster.Ink,
+    focusedPlaceholderColor = Poster.Ink3,
+    unfocusedPlaceholderColor = Poster.Ink3,
+)
 
 @Composable
 private fun ShortcutFields(
     key: String, onKey: (String) -> Unit,
     text: String, onText: (String) -> Unit,
-    existing: SlateShortcuts.Shortcut?, editing: SlateShortcuts.Shortcut?
+    existing: SlateShortcuts.Shortcut?, editing: SlateShortcuts.Shortcut?,
+    onButter: Boolean = false,
 ) {
     val c = slateColors()
+    val fieldColors = if (onButter) onButterFieldColors() else slateTextFieldColors()
+    val noteColor = if (onButter) Poster.Ink2 else c.sub
     val problem = SlateShortcuts.keyProblem(key.trim())
     OutlinedTextField(
         value = key, onValueChange = { onKey(it.replace(" ", "").take(SlateShortcuts.MAX_KEY)) },
@@ -101,7 +138,7 @@ private fun ShortcutFields(
         label = { Text("Shortcut") }, placeholder = { Text("e.g. omw") },
         singleLine = true, isError = problem != null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-        shape = RoundedCornerShape(14.dp), colors = slateTextFieldColors()
+        shape = RoundedCornerShape(Poster.RadiusInput), colors = fieldColors
     )
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
@@ -111,7 +148,7 @@ private fun ShortcutFields(
         minLines = 1, maxLines = 5,
         // Exactly what the person types: no autocorrect, no forced capital
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-        shape = RoundedCornerShape(14.dp), colors = slateTextFieldColors()
+        shape = RoundedCornerShape(Poster.RadiusInput), colors = fieldColors
     )
     val note = when {
         problem != null -> problem
@@ -120,7 +157,7 @@ private fun ShortcutFields(
     }
     if (note != null) {
         Text(note, style = slateRowSubtitle(),
-            color = if (problem != null) MaterialTheme.colorScheme.error else c.sub,
+            color = if (problem != null) (if (onButter) Color(0xFFB3261E) else MaterialTheme.colorScheme.error) else noteColor,
             modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     }
 }
@@ -146,16 +183,24 @@ fun TextShortcutsScreen(navController: NavHostController) {
         else
             "Type a shortcut and tap its full text in the suggestion bar.")
 
-        // Add a new one
-        SlateCardBox(Modifier.padding(horizontal = SlateMargin), contentPadding = PaddingValues(16.dp)) {
-            Text("New shortcut", style = slateRowTitle(), color = c.text, modifier = Modifier.padding(bottom = 10.dp))
+        // Add a new one: a butter card (ink text in light and dark)
+        Column(
+            Modifier
+                .padding(horizontal = SlateMargin)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Poster.RadiusHero))
+                .background(Poster.Butter)
+                .padding(16.dp)
+        ) {
+            Text("New shortcut", style = slateTileTitle(), color = Poster.Ink, modifier = Modifier.padding(bottom = 12.dp))
             ShortcutFields(newKey, { newKey = it }, newText, { newText = it },
-                existing = SlateShortcuts.find(newKey.trim()), editing = null)
+                existing = SlateShortcuts.find(newKey.trim()), editing = null, onButter = true)
             val ok = newKey.isNotBlank() && newText.isNotBlank() && SlateShortcuts.keyProblem(newKey.trim()) == null
-            SlateButton("Add", {
+            SlateButton("Add shortcut", {
                 SlateShortcuts.save(context, null, newKey, newText)
                 newKey = ""; newText = ""
-            }, Modifier.padding(top = 12.dp), enabled = ok, onCard = true)
+            }, Modifier.padding(top = 10.dp).fillMaxWidth(), enabled = ok, icon = painterResource(R.drawable.plus_circle),
+                fillOverride = Poster.Ink, contentOverride = Poster.Butter)
         }
 
         SettingToggleRaw(
@@ -177,10 +222,10 @@ fun TextShortcutsScreen(navController: NavHostController) {
                 ideas.forEach { (k, t) ->
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(c.card)
+                            .clip(RoundedCornerShape(50))
+                            .background(c.chip)
                             .clickable { SlateShortcuts.save(context, null, k, t) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("+ $k", style = slateRowTitle().copy(fontSize = 14.sp), color = c.text)
@@ -200,18 +245,26 @@ fun TextShortcutsScreen(navController: NavHostController) {
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SlateMargin),
                 placeholder = { Text("Search shortcuts") }, singleLine = true,
-                shape = RoundedCornerShape(14.dp), colors = slateTextFieldColors()
+                shape = RoundedCornerShape(24.dp), colors = slateTextFieldColors()
             )
         }
         val q = query.trim()
         shortcuts.filter { q.isEmpty() || it.key.contains(q, true) || it.text.contains(q, true) }.forEach { s ->
-            SlateCardBox(Modifier.padding(horizontal = SlateMargin), onClick = { editing = s }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    KeyPill(s.key)
-                    Text("→", style = slateRowTitle(), color = c.sub, modifier = Modifier.padding(horizontal = 10.dp))
-                    Text(s.text, style = slateRowTitle(), color = c.text, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                }
+            Row(
+                Modifier
+                    .padding(horizontal = SlateMargin, vertical = 4.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .slateKeycap(c.card, c.lip, radius = Poster.RadiusRow)
+                    .clickable { editing = s }
+                    .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                KeyPill(s.key)
+                Icon(painterResource(R.drawable.chevron_right), contentDescription = "turns into", tint = Poster.Coral,
+                    modifier = Modifier.padding(horizontal = 6.dp).size(16.dp))
+                Text(s.text, style = slateRowTitle().copy(fontWeight = FontWeight.Medium, fontSize = 15.sp), color = c.text, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(24.dp))

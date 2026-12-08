@@ -97,6 +97,20 @@ val ThirdPartyList: List<ThirdPartyItem> = listOf(
         "Copyright (c) 2020 The Anton Project Authors",
         License.OFL1_1
     ),
+    TP( // Slate: Poster display font (static Latin cuts)
+        "Bricolage Grotesque",
+        "Bricolage Grotesque font - Slate titles and key labels",
+        "https://github.com/ateliertriay/bricolage",
+        "Copyright 2022 The Bricolage Grotesque Project Authors",
+        License.OFL1_1
+    ),
+    TP( // Slate: Poster UI font (static Latin cuts)
+        "Figtree",
+        "Figtree font - Slate interface text",
+        "https://github.com/erikdkennedy/figtree",
+        "Copyright 2022 The Figtree Project Authors",
+        License.OFL1_1
+    ),
     TP(
         "mozc dictionaries",
         "Japanese dictionaries include data from IPAdic",

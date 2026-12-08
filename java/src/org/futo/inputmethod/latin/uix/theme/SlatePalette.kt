@@ -61,6 +61,22 @@ data class SlateColors(
     val warningCard: Color,
     val onWarningCard: Color,
     val warningIcon: Color,
+    // Poster additions (defaults keep the older Slate palette constructible)
+    /** Strong fill for primary buttons (ink in light, butter in dark) and its text. */
+    val strong: Color = Slate.Ink,
+    val onStrong: Color = Color.White,
+    /** Quiet chip fill: back circle, profile chip, secondary buttons. */
+    val chip: Color = Color(0xFFDCE3EC),
+    /** Switch track when on, and its thumb. */
+    val switchOn: Color = Slate.Coral,
+    val switchThumbOn: Color = Color.White,
+    val switchThumbOff: Color = Color.White,
+    /** Soft tints behind row icons (cycled). */
+    val tints: List<Color> = listOf(Color(0xFFDCE3EC)),
+    /** Tile fills for the home bento: stats (indigo), shortcuts (butter), theme (coral), AI (mint tint). */
+    val tileStats: Color = Slate.Coral,
+    val onTileStats: Color = Slate.Ink,
+    val tileAi: Color = Color(0xFFDCE3EC),
 )
 
 val SlateLightColors = SlateColors(
@@ -185,7 +201,11 @@ val SlateDarkScheme: ColorScheme = darkColorScheme(
  * flavors keep the system sans-serif. Key labels on the keyboard never use it.
  */
 object SlateFonts {
-    val family: FontFamily by lazy {
+    // Poster: the settings app and panels use Figtree now (Slate Sans stays bundled, see below)
+    val family: FontFamily get() = if (BuildConfig.FLAVOR != "signal") FontFamily.SansSerif else PosterFonts.text
+
+    /** The previous Slate Sans family (Google Sans Flex cut), kept for anything that still asks for it. */
+    val slateSans: FontFamily by lazy {
         if (BuildConfig.FLAVOR != "signal") FontFamily.SansSerif else FontFamily(
             Font(R.font.slate_sans, FontWeight.Light),
             Font(R.font.slate_sans, FontWeight.Normal),

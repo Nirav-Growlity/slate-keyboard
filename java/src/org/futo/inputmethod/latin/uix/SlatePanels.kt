@@ -55,7 +55,8 @@ import org.futo.inputmethod.latin.uix.theme.SlateFonts
 /** Lip color for panel keycaps: the theme's key lip, or a darker shade of the key color. */
 @Composable
 fun slatePanelLip(base: Color = LocalKeyboardScheme.current.keyboardContainer): Color =
-    LocalKeyboardScheme.current.extended.advancedThemeOptions.keyLipColor
+    if (LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys) Color.Transparent // Slate Poster: flat, no lips or borders
+    else LocalKeyboardScheme.current.extended.advancedThemeOptions.keyLipColor
         ?: Color.Black.copy(alpha = 0.22f).compositeOver(base)
 
 fun Modifier.slatePanelKeycap(color: Color, lip: Color, radius: Dp, lipHeight: Dp = 2.dp): Modifier = this
@@ -231,5 +232,9 @@ fun SlatePillTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
 
 /** Background for a selected item in a panel (emoji category, etc.): a soft coral (theme primary) tint. */
 @Composable
-fun slateSelectedTint(): Color? =
-    if (org.futo.inputmethod.latin.uix.settings.usesGboardSettings()) LocalKeyboardScheme.current.primary.copy(alpha = 0.28f) else null
+fun slateSelectedTint(): Color? = when {
+    // Slate Poster: a solid coral pill (ink content)
+    LocalKeyboardScheme.current.extended.advancedThemeOptions.posterKeys -> org.futo.inputmethod.latin.uix.theme.Poster.Coral
+    org.futo.inputmethod.latin.uix.settings.usesGboardSettings() -> LocalKeyboardScheme.current.primary.copy(alpha = 0.28f)
+    else -> null
+}

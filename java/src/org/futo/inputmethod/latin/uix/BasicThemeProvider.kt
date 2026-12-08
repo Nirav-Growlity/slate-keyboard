@@ -174,6 +174,9 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         key: Key,
         layer: Int,
     ) = kdcMatcher.matchKeyDrawingConfiguration(keyboard, params, key, layer)
+        .let { if (posterKeys != null) posterKeys.apply(it, keyboard, key) else it } // Slate Poster: ink ?123, butter Shift
+
+    private val posterKeys = org.futo.inputmethod.latin.uix.theme.presets.PosterKeyStyles.forScheme(context, colorScheme)
 
     override fun getPreviewBackground(
         keyboard: Keyboard?,

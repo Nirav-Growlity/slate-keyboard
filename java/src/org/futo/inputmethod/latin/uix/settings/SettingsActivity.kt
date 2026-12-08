@@ -252,7 +252,7 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
         }
 
         // Signal Keyboard: move existing installs to the Gboard-style theme once
-        lifecycleScope.launch { org.futo.inputmethod.latin.uix.theme.presets.migrateToSignalMaterialThemeOnce(this@SettingsActivity) }
+        lifecycleScope.launch { org.futo.inputmethod.latin.uix.theme.presets.migrateToPosterThemeOnce(this@SettingsActivity) } // Slate Poster: runs the Signal one first
         getSettingBlocking(THEME_KEY).let {
             val themeOption = getThemeOption(this, it).orDefault(this@SettingsActivity)
 
