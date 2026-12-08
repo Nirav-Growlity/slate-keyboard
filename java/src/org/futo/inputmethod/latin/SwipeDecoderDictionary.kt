@@ -452,12 +452,14 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
             ?.takeLast(10)
             ?: emptyList()
 
+        val decoder = getOrInitDecoder()
+
         // Slate: the context model only knows ~32k English words. A word it doesn't know (Hinglish,
         // names) as context throws it off, so give it only the words after the last one it doesn't know.
+        // (Looked up after the decoder is set up, so the first swipe sees the right model.)
         val vocab = lmVocab(appliedLayoutInfo.lm)
         val wordsContext = if(vocab == null) fullContext else fullContext.takeLastWhile { lmKnows(vocab, it) }
 
-        val decoder = getOrInitDecoder()
         decoder.setContext(wordsContext)
         appliedTrieWeights = trieWeights
 
@@ -486,14 +488,15 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
                  trieWeights = trieWeights
             )
             if(checkWithoutContext) {
+                // Only its top word is used: a narrower beam and one result keep this pass cheap
+                // (the context is set again before every decode, so it isn't restored here)
                 decoder.setContext(emptyList())
                 noContextTop = decoder.recognize(
                     left.toTypedArray(), right.toTypedArray(),
-                    topK = topK,
-                    beamWidth = beamWidth,
+                    topK = 1,
+                    beamWidth = BeamValues.midBeam,
                     trieWeights = trieWeights
                 ).maxByOrNull { it.score }?.word
-                decoder.setContext(wordsContext)
             }
             withContext
         }
@@ -543,10 +546,13 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
         // Slate: without context, the top word is one of the user's own words that the context model
         // can't judge: trust that over the context-driven pick.
         noContextTop?.let { w ->
-            if(words.isNotEmpty() && w != words[0] && vocab != null && wordFrequency != null &&
-                    preferWithoutContext(w, vocab, wordFrequency)) {
+            // (not when it only differs by doubled letters, e.g. "tommorrow"/"tomorrow", "youu"/"you":
+            // a swipe can't show those, so the usual spelling stays)
+            if(words.isNotEmpty() && !w.equals(words[0], ignoreCase = true) &&
+                    squeezeRepeats(w) != squeezeRepeats(words[0]) && vocab != null &&
+                    wordFrequency != null && preferWithoutContext(w, vocab, wordFrequency)) {
                 val top = scores[0]
-                val i = words.indexOf(w)
+                val i = words.indexOfFirst { it.equals(w, ignoreCase = true) }
                 if(i > 0) { words.removeAt(i); scores.removeAt(i) }
                 else if(words.size >= maxOf(topK, 1)) { words.removeAt(words.size - 1); scores.removeAt(scores.size - 1) }
                 words.add(0, w)
@@ -583,22 +589,34 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
 
     // ---- Slate: Hinglish / personal words vs the English-only context model ----------------------
 
-    private var lmVocabCache: Pair<String, Set<String>>? = null
+    @Volatile private var lmVocabCache: Pair<String, Set<String>>? = null
+    @Volatile private var lmVocabLoading: String? = null
 
-    /** The words the context model knows (its vocab.txt), or null when no context model is used. */
+    /**
+     * The words the context model knows (its vocab.txt), or null when no context model is used or the
+     * list is still loading. It loads on a background thread (~30-80 ms), never while swiping.
+     */
     private fun lmVocab(lm: String): Set<String>? {
         if(lm.isEmpty()) return null
         lmVocabCache?.let { if(it.first == lm) return it.second }
-        val set = try {
-            context.assets.open(vocabFor(lm)).bufferedReader().useLines { lines ->
-                lines.map { it.trim() }.filter { it.isNotEmpty() }.toHashSet()
-            }
-        } catch(e: Exception) {
-            Log.w("SwipeDecoderDictionary", "Couldn't read the context model's words", e)
-            return null
+        if(lmVocabLoading != lm) {
+            lmVocabLoading = lm
+            Thread({
+                try {
+                    val set = context.assets.open(vocabFor(lm)).bufferedReader().useLines { lines ->
+                        lines.map { it.trim() }.filter { it.isNotEmpty() }.toHashSet()
+                    }
+                    lmVocabCache = lm to set
+                } catch(e: Exception) {
+                    Log.w("SwipeDecoderDictionary", "Couldn't read the context model's words", e)
+                }
+            }, "SlateLmVocab").apply { priority = Thread.MIN_PRIORITY }.start()
         }
-        lmVocabCache = lm to set
-        return set
+        return null
+    }
+
+    private fun squeezeRepeats(word: String): String = buildString {
+        word.lowercase(Locale.ROOT).forEach { if(isEmpty() || last() != it) append(it) }
     }
 
     private fun lmKnows(vocab: Set<String>, word: String): Boolean {
@@ -650,6 +668,7 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
                 )
                 appliedScoring.value = d.scoring
                 appliedLayoutInfo = pend.layout
+                lmVocab(pend.layout.lm) // Slate: start loading the context model's word list early
                 appliedTries = pend.tries.toLongArray()
             }
             pendingLayoutInfo = null

@@ -1663,7 +1663,10 @@ class UixManager(private val latinIME: LatinIME) {
     }
 
     private val quickClipState: MutableState<QuickClipState?> = mutableStateOf(null)
-    fun dismissQuickClips() { quickClipState.value = null }
+    fun dismissQuickClips() {
+        quickClipState.value = null
+        QuickClip.markQuickClipDismissed() // Slate: so reopening the keyboard doesn't offer it again
+    }
     fun inputStarted(editorInfo: EditorInfo?) {
         try {
             checkIfDictInstalled()

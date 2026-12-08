@@ -295,17 +295,13 @@ object QuickClip {
         val clipboardManager =
             context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-        val clip = try {
-            clipboardManager.primaryClip
+        // Slate: check the small description first; the clip itself (up to 500k chars) is only
+        // read for a new copy within the last minute
+        val description = try {
+            clipboardManager.primaryClipDescription
         } catch(_: Exception) {
             null
         }
-        if(clip == null) return null
-
-        val firstItem = clip.getItemAt(0)
-        if(firstItem == null) return null
-
-        val description = clip.description
         if(description == null) return null
 
         val timestamp = description.timestamp
@@ -317,7 +313,17 @@ object QuickClip {
 
         if(timestamp == cachedPreviousTimestamp) return cachedPreviousState?.takeIf { it.validUntil > now }
 
-        val isSensitive = clip?.description?.extras?.getBoolean(
+        val clip = try {
+            clipboardManager.primaryClip
+        } catch(_: Exception) {
+            null
+        }
+        if(clip == null) return null
+
+        val firstItem = clip.getItemAt(0)
+        if(firstItem == null) return null
+
+        val isSensitive = clip.description?.extras?.getBoolean(
             ClipDescription.EXTRA_IS_SENSITIVE, false
         ) == true
 

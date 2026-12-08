@@ -1137,7 +1137,10 @@ class PersistentEmojiState : PersistentActionState {
                     .associate { it.shortcut to it.emoji }
 
                 // Slate: every shortcut word of every emoji (not just the one emoji that wins a word)
+                // (aliases, tags and one-word names only: the score-0 fragments of longer names
+                // would make "see" or "two" suggest an emoji)
                 shortcutsByEmoji = englishShortcuts
+                    .filter { it.score > 0 }
                     .groupBy({ it.emoji }, { it.shortcut.lowercase(Locale.ROOT) })
                     .mapValues { (_, words) -> words.filter { it.length > 1 && it !in genericShortcutWords }.toSet() }
 

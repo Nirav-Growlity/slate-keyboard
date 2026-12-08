@@ -44,9 +44,9 @@ object SlateEmojiHabits {
         countPrefs = c
         uses.clear()
         c.all.forEach { (k, v) -> (v as? Int)?.let { uses[k] = it } }
-        if (!c.getBoolean(SEEDED, false)) {
-            // First run with counts: start from the emojis already learned after words, so emoji
-            // suggestions don't go quiet while the counts build up.
+        if (uses.isEmpty() && habits.isNotEmpty()) {
+            // No counts yet (first run, or restored from an older backup): start from the emojis
+            // already learned after words, so emoji suggestions don't go quiet while counts build up.
             val edit = c.edit()
             habits.forEach { (key, emojis) ->
                 val scope = key.indexOf(SCOPE).let { if (it < 0) "" else key.substring(0, it + 1) }
@@ -56,11 +56,9 @@ object SlateEmojiHabits {
                     edit.putInt(k, uses[k]!!)
                 }
             }
-            edit.putBoolean(SEEDED, true).apply()
+            edit.apply()
         }
     }
-
-    private const val SEEDED = "\u0001seeded" // a Boolean, so it is never read as an emoji count
 
     /** Re-reads the saved habits (after a backup is restored). */
     @Synchronized
