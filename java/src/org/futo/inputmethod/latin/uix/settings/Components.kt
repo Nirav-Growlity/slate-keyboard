@@ -354,7 +354,7 @@ fun SettingToggleRaw(
     onSubmenuNavigate: (() -> Unit)? = null,
     compact: Boolean = false,
 ) {
-    val slateIcon = slateWrapIcon(icon) // Slate: tonal circle
+    val slateIcon = slateWrapIcon(icon, title) // Slate: tinted squircle
     SettingItem(
         title = title,
         subtitle = subtitle,
