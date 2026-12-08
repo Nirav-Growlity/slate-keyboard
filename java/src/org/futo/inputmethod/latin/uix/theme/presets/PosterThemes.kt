@@ -235,7 +235,10 @@ suspend fun migrateToPosterThemeOnce(context: Context) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             context.dataStore.edit { prefs ->
                 if (prefs[PosterThemeApplied] != true) {
-                    prefs[org.futo.inputmethod.latin.uix.THEME_KEY.key] = POSTER_AUTO_KEY
+                    // Only an update switches a saved theme; a fresh install already defaults to Poster auto
+                    if (prefs[org.futo.inputmethod.latin.uix.THEME_KEY.key] != null) {
+                        prefs[org.futo.inputmethod.latin.uix.THEME_KEY.key] = POSTER_AUTO_KEY
+                    }
                     prefs[PosterThemeApplied] = true
                     prefs[SignalThemeMigrated] = true
                 }

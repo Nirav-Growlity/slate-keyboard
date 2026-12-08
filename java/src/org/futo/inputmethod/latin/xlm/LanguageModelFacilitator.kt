@@ -144,7 +144,7 @@ public class LanguageModelFacilitator(
     private val TAG = "LanguageModelFacilitator"
     private val userDictionary = UserDictionaryObserver(context)
 
-    private var languageModel: LanguageModel? = null
+    @Volatile private var languageModel: LanguageModel? = null
     data class PredictionInputValues(
         val composedData: ComposedData,
         val ngramContext: NgramContext,
@@ -411,8 +411,11 @@ public class LanguageModelFacilitator(
 
     public suspend fun destroyModel() {
         if(BuildConfig.DEBUG) Log.d(TAG, "destroyModel called")
-        languageModel?.closeInternalLocked()
+        // Slate: drop the reference first, then close. A closed model never reloads itself, so a
+        // prediction still holding the old one can't bring back an orphaned copy.
+        val lm = languageModel
         languageModel = null
+        lm?.closeInternalLocked()
     }
 
     public fun close() {

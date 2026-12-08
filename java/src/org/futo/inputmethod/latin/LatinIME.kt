@@ -820,7 +820,7 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
     override fun onLowMemory() {
         super.onLowMemory()
         uixManager.cleanUpPersistentStates()
-        imeManager.onLowMemory()
+        if (!isInputViewShown) imeManager.onLowMemory()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -831,7 +831,8 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
         @Suppress("DEPRECATION")
         val lowMemory = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW..ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-        if (lowMemory) imeManager.onLowMemory()
+        // Never while the keyboard is open: the next keystroke would reload it, again and again.
+        if (lowMemory && !isInputViewShown) imeManager.onLowMemory()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
